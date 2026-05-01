@@ -12,7 +12,10 @@ ENV PYTHONDONTWRITEBYTECODE=1
 COPY requirements.txt .
 
 # 安装依赖
-RUN pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 安装 Pillow（使用阿里云镜像源）
+RUN pip install --no-cache-dir Pillow -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com || echo "Pillow installation failed, will install manually"
 
 # 复制所有代码
 COPY . .

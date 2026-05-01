@@ -5,7 +5,7 @@ import ThemeToggle from './items/ThemeToggle';
 import useWorldBookStore from '../../Store/SideBarLeft/WorldBookSlice';
 import useApiConfigStore from '../../Store/SideBarLeft/ApiConfigSlice';
 
-const Toolbar = () => {
+const Toolbar = ({ sidebarMode, colorTheme, onSidebarModeChange, onColorThemeChange }) => {
   const [activePanel, setActivePanel] = useState(null);
   const panelRef = useRef(null);
   const [currentUserRole, setCurrentUserRole] = useState({ name: '', description: '' });
@@ -53,19 +53,19 @@ const Toolbar = () => {
     loadApiModels();
   }, [activeMap, fetchProfile]);
 
-  // 点击外部关闭面板
-  React.useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (panelRef.current && !panelRef.current.contains(event.target)) {
-        setActivePanel(null);
-      }
-    };
+  // 点击外部关闭面板 - 使用 useCallback 优化
+  const handleClickOutside = React.useCallback((event) => {
+    if (panelRef.current && !panelRef.current.contains(event.target)) {
+      setActivePanel(null);
+    }
+  }, []);
 
+  React.useEffect(() => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, []);
+  }, [handleClickOutside]);
 
   // 加载当前用户角色
   useEffect(() => {
@@ -170,7 +170,7 @@ const Toolbar = () => {
         </div>
       </div>
 
-      {/* 全局世界书面板 */}
+      {/* 全局世界书面板 - 使用条件渲染优化 */}
       {activePanel === 'worldBook' && (
         <div className="panel-overlay" ref={panelRef}>
           <div className="panel-content">
@@ -197,7 +197,7 @@ const Toolbar = () => {
         </div>
       )}
 
-      {/* 设置面板 */}
+      {/* 设置面板 - 使用条件渲染优化 */}
       {activePanel === 'settings' && (
         <div className="panel-overlay" ref={panelRef}>
           <div className="panel-content">
@@ -208,13 +208,53 @@ const Toolbar = () => {
               </button>
             </div>
             <div className="panel-body">
-              <p>系统设置内容...</p>
+              {/* 左侧栏模式 */}
+              <div className="setting-section">
+                <h4>左侧栏模式</h4>
+                <div className="setting-options">
+                  <label className={`setting-option ${sidebarMode === 'fixed' ? 'active' : ''}`}>
+                    <input 
+                      type="radio" 
+                      name="sidebarMode" 
+                      value="fixed"
+                      checked={sidebarMode === 'fixed'}
+                      onChange={(e) => onSidebarModeChange(e.target.value)}
+                    />
+                    <span>固定</span>
+                  </label>
+                  <label className={`setting-option ${sidebarMode === 'smart' ? 'active' : ''}`}>
+                    <input 
+                      type="radio" 
+                      name="sidebarMode" 
+                      value="smart"
+                      checked={sidebarMode === 'smart'}
+                      onChange={(e) => onSidebarModeChange(e.target.value)}
+                    />
+                    <span>智能</span>
+                  </label>
+                  <label className={`setting-option ${sidebarMode === 'expanded' ? 'active' : ''}`}>
+                    <input 
+                      type="radio" 
+                      name="sidebarMode" 
+                      value="expanded"
+                      checked={sidebarMode === 'expanded'}
+                      onChange={(e) => onSidebarModeChange(e.target.value)}
+                    />
+                    <span>扩展</span>
+                  </label>
+                </div>
+                <p className="setting-description">
+                  {sidebarMode === 'fixed' && '左侧栏保持默认宽度，不响应交互'}
+                  {sidebarMode === 'smart' && '鼠标悬停时自动展开，移开后收起'}
+                  {sidebarMode === 'expanded' && '左侧栏保持最大宽度'}
+                </p>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* 拓展面板 */}
+      {/* 拓展面板 - 使用条件渲染优化 */}
       {activePanel === 'extensions' && (
         <div className="panel-overlay" ref={panelRef}>
           <div className="panel-content">

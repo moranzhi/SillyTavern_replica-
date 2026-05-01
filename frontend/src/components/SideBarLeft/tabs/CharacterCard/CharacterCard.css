@@ -1,11 +1,11 @@
-/* ==================== 角色卡页面 - 简洁现代化风格 ==================== */
+/* ==================== 角色卡页面 - 卡片布局风格 ==================== */
 
 .character-card-content {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 8px;
-  gap: 8px;
+  padding: 6px;
+  gap: 6px;
   background: var(--color-bg-primary);
   overflow-y: auto;
 }
@@ -14,14 +14,14 @@
 .tab-header {
   display: flex;
   align-items: center;
-  padding: 6px 8px;
+  padding: 4px 6px;
   background: var(--color-bg-tertiary);
   border-radius: 4px;
   border: 1px solid var(--color-border-light);
 }
 
 .title-text {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
@@ -29,18 +29,18 @@
 /* 操作按钮 */
 .tab-actions {
   display: flex;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 4px;
+  padding: 4px 6px;
 }
 
 .action-btn {
-  padding: 6px 12px;
+  padding: 4px 10px;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: 4px;
   color: var(--color-text-secondary);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11px;
   transition: all 0.15s ease;
   font-weight: 500;
   flex: 1;
@@ -52,64 +52,518 @@
   color: white;
 }
 
-/* 角色列表 */
+/* Tag 筛选器 */
+.tag-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 4px 6px;
+}
+
+.tag-btn {
+  padding: 2px 6px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 10px;
+  transition: all 0.15s ease;
+}
+
+.tag-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.tag-btn.active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: white;
+}
+
+/* 错误和加载提示 */
+.error-message,
+.loading-message,
+.empty-message {
+  padding: 12px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.error-message {
+  color: var(--color-error);
+}
+
+/* 角色卡片列表 - 网格布局 */
 .character-list {
   flex: 1;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 6px;
-  padding: 4px;
+  padding: 2px;
 }
 
 .character-item {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  flex-direction: column;
+  width: 140px; /* 固定宽度 */
+  height: 200px; /* 固定高度 */
   background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
+  border: 2px solid var(--color-border);
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.2s ease;
+  overflow: hidden;
+  will-change: transform, border-color; /* 性能优化 */
+  contain: layout style paint; /* 性能优化 */
+  user-select: none; /* 防止文本选择影响点击 */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
 }
 
 .character-item:hover {
   border-color: var(--color-accent);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.character-item.selected {
+  border-color: var(--color-accent);
   background: var(--color-bg-tertiary);
 }
 
-.character-avatar {
-  font-size: 24px;
-  width: 36px;
-  height: 36px;
+/* 角色头像 */
+.character-avatar-wrapper {
+  width: 100%;
+  aspect-ratio: 3/4;
+  position: relative;
+  background: var(--color-bg-tertiary);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-bg-primary);
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
 }
 
+.character-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* 不拉伸，完整显示图片 */
+  background: var(--color-bg-secondary);
+}
+
+.character-avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  font-weight: bold;
+  color: var(--color-text-muted);
+  background: linear-gradient(135deg, var(--color-bg-secondary), var(--color-bg-tertiary));
+}
+
+/* 角色信息 */
 .character-info {
+  padding: 6px;
   flex: 1;
-  min-width: 0;
+  min-height: 50px;
+  /* 移除 user-select，因为已经在父元素设置了 */
 }
 
 .character-name {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--color-text-primary);
-  margin-bottom: 2px;
+  margin-bottom: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .character-desc {
-  font-size: 11px;
+  font-size: 10px;
   color: var(--color-text-muted);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.character-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.tag {
+  padding: 1px 5px;
+  background: var(--color-bg-primary);
+  border-radius: 8px;
+  font-size: 9px;
+  color: var(--color-text-secondary);
+}
+
+/* 分页控件 */
+.pagination-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px;
+  margin-top: 6px;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.pagination-btn {
+  padding: 4px 10px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+  transition: all 0.15s ease;
+  font-weight: 500;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: white;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pagination-info {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  min-width: 70px;
+  text-align: center;
+}
+
+.page-size-selector {
+  padding: 3px 6px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* 编辑面板 */
+.character-edit-panel {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.edit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px;
+  background: var(--color-bg-tertiary);
+  border-radius: 4px;
+  border: 1px solid var(--color-border-light);
+}
+
+.edit-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.edit-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.export-format-selector {
+  padding: 4px 8px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-primary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.export-format-selector:hover {
+  border-color: var(--color-accent);
+}
+
+.export-format-selector:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.edit-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.edit-btn.save {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: white;
+}
+
+.edit-btn.save:hover {
+  background: var(--color-accent-dark);
+  border-color: var(--color-accent-dark);
+}
+
+.edit-btn.export {
+  background: #10b981;
+  border-color: #10b981;
+  color: white;
+}
+
+.edit-btn.export:hover {
+  background: #059669;
+  border-color: #059669;
+}
+
+.edit-btn.delete {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: white;
+}
+
+.edit-btn.delete:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.edit-btn.cancel {
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+}
+
+.edit-btn.cancel:hover {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: white;
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.form-group input,
+.form-group textarea {
+  padding: 6px 8px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-primary);
+  font-size: 11px;
+  font-family: inherit;
+  transition: border-color 0.15s ease;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+
+/* 聊天选择器弹窗 */
+.chat-selector-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.chat-selector-modal {
+  background: var(--color-bg-primary);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  max-width: 600px;
+  width: 90%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-selector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chat-selector-header h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--color-text-primary);
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.close-btn:hover {
+  color: var(--color-error);
+}
+
+.chat-selector-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-option {
+  padding: 12px 16px;
+  background: var(--color-bg-secondary);
+  border: 2px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.chat-option:hover {
+  border-color: var(--color-accent);
+  background: var(--color-bg-tertiary);
+}
+
+.chat-option.active {
+  border-color: var(--color-accent);
+  background: rgba(74, 108, 247, 0.1);
+}
+
+.chat-option-content {
+  flex: 1;
+  cursor: pointer;
+}
+
+.chat-option-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-bottom: 4px;
+}
+
+.chat-option-preview {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.chat-option-delete {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+  opacity: 0.6;
+}
+
+.chat-option-delete:hover {
+  opacity: 1;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.empty-chats {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--color-text-muted);
+}
+
+.empty-chats p {
+  margin: 0 0 16px 0;
+  font-size: 14px;
+}
+
+.create-chat-btn {
+  padding: 10px 20px;
+  background: var(--color-accent);
+  border: none;
+  border-radius: 6px;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.create-chat-btn:hover {
+  background: #3a5ce5;
 }

@@ -54,6 +54,12 @@ class Settings:
 
 	# ComfyUI 工作流目录
 	COMFYUI_WORKFLOWS_PATH = DATA_PATH / "comfyui_workflows"
+	
+	# 角色卡目录
+	CHARACTERS_PATH = DATA_PATH / "characters"
+	
+	# 图片资源目录
+	IMAGES_PATH = DATA_PATH / "images"
 
 	def ensure_directories(self):
 		"""确保所有配置的目录存在，如果不存在则创建"""
@@ -64,6 +70,8 @@ class Settings:
 			self.CHAT_PATH,
 			self.TEMP_PATH,
 			self.COMFYUI_WORKFLOWS_PATH,
+			self.CHARACTERS_PATH,
+			self.IMAGES_PATH,
 		]
 		for directory in directories:
 			directory.mkdir(parents=True, exist_ok=True)

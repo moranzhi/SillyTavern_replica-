@@ -36,10 +36,11 @@ const useChatBoxStore = create(
 
         // 选项状态
         options: {
-          dynamicTable: false,  // 动态表格
-          streamOutput: false,  // 流式输出
-          imageWorkflow: false, // 生图工作流
-          htmlRender: false,    // HTML渲染
+          dynamicTable: false,   // 动态表格
+          streamOutput: false,   // 流式输出
+          imageWorkflow: false,  // 生图工作流
+          htmlRender: false,     // HTML渲染
+          markdownRender: true,  // Markdown渲染（默认开启）
         },
 
         // 设置消息列表
@@ -79,7 +80,8 @@ const useChatBoxStore = create(
             dynamicTable: false,
             streamOutput: false,
             imageWorkflow: false,
-            htmlRender: false
+            htmlRender: false,
+            markdownRender: true
           }
         }),
 
@@ -125,9 +127,11 @@ const useChatBoxStore = create(
             wsConnection: null,  // 重置连接
             messages: [...messages, {
               id: Date.now(),
-              floor: messages.length + 1,
+              floor: nextFloor,
               mes: content,
-              is_user: true
+              is_user: true,
+              name: userName || 'User',
+              sendDate: new Date().toISOString()
             }]
           });
 
@@ -160,9 +164,11 @@ const useChatBoxStore = create(
             set((state) => ({
               messages: [...state.messages, {
                 id: newMessageId,
-                floor: state.messages.length + 1,
+                floor: assistantFloor,
                 mes: '',
-                is_user: false
+                is_user: false,
+                name: characterName || 'Assistant',
+                sendDate: new Date().toISOString()
               }]
             }));
 
@@ -292,16 +298,41 @@ const useChatBoxStore = create(
         fetchChatHistory: async (roleName, chatName) => {
           set({ isLoading: true, error: null });
           try {
-            // 确保chatName是字符串
+            // 确俚chatName是字符串
             const actualChatName = typeof chatName === 'object' && chatName !== null ? chatName.chat_name : chatName;
             const response = await fetch(`/api/chat/${encodeURIComponent(roleName)}/${encodeURIComponent(actualChatName)}`);
             if (!response.ok) {
               throw new Error('Failed to fetch chat history');
             }
             const data = await response.json();
-
+        
+            let messages = data.messages || [];
+                    
+            // 如果消息为空，尝试获取角色的 first_mes 并显示为第一条消息（仅前端显示）
+            if (messages.length === 0) {
+              try {
+                const characterResponse = await fetch(`/api/characters/${encodeURIComponent(roleName)}`);
+                if (characterResponse.ok) {
+                  const characterData = await characterResponse.json();
+                  if (characterData.first_mes && characterData.first_mes.trim()) {
+                    // 创建临时的开场白消息（不保存到后端）
+                    messages = [{
+                      floor: 1,
+                      mes: characterData.first_mes,
+                      is_user: false,
+                      name: characterData.name || roleName,
+                      sendDate: new Date().toISOString()
+                    }];
+                    console.log(`[ChatBoxStore] 显示角色 ${roleName} 的开场白（临时消息）`);
+                  }
+                }
+              } catch (error) {
+                console.warn('[ChatBoxStore] 获取角色信息失败:', error);
+              }
+            }
+        
             set({
-              messages: data.messages || [],
+              messages: messages,
               userName: data.metadata?.user_name || 'User',
               characterName: data.metadata?.character_name || roleName || 'Assistant',
               isLoading: false
