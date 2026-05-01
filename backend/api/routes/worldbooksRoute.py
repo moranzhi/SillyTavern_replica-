@@ -38,6 +38,80 @@ async def list_worldbooks():
 		logger.error(f"Failed to list worldbooks: {str(e)}")
 		raise HTTPException(status_code=500, detail=str(e))
 
+# 注意：路由定义顺序很重要！更具体的路由（更多参数）必须放在前面
+@router.get("/{name}/entries/{uid}", response_model=Dict[str, Any])
+async def get_worldbook_entry(name: str, uid: str):
+	"""
+	获取世界书的指定条目
+	"""
+	try:
+		return worldbook_service.get_entry(name, uid)
+	except FileNotFoundError as e:
+		raise HTTPException(status_code=404, detail=str(e))
+	except Exception as e:
+		logger.error(f"Failed to get entry '{uid}' from worldbook '{name}': {str(e)}")
+		raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/{name}/entries", response_model=Dict[str, Any])
+async def list_worldbook_entries(
+    name: str,
+    page: int = 1,
+    page_size: int = 20
+):
+	"""
+	获取世界书的条目列表（支持分页）
+	
+	Args:
+		name: 世界书名称
+		page: 页码，从1开始
+		page_size: 每页数量，默认20
+	"""
+	try:
+		return worldbook_service.list_entries(name, page, page_size)
+	except FileNotFoundError as e:
+		raise HTTPException(status_code=404, detail=str(e))
+	except Exception as e:
+		logger.error(f"Failed to list entries for worldbook '{name}': {str(e)}")
+		raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/{name}/export")
+async def export_worldbook(name: str, format: str = "internal"):
+	"""
+	导出世界书(支持 internal 和 sillytavern 两种格式)
+	
+	Args:
+		name: 世界书名称
+		format: 导出格式 ('internal' 或 'sillytavern'),默认 internal
+	"""
+	try:
+		if format.lower() == "sillytavern":
+			# 导出为 SillyTavern 格式(可能丢失特殊设置)
+			logger.info(f"导出世界书 '{name}' 为 SillyTavern 格式")
+			st_data = worldbook_service.export_to_sillytavern(name)
+			
+			return JSONResponse(
+				content=st_data,
+				headers={
+					"Content-Disposition": f"attachment; filename={name}_sillytavern.json"
+				}
+			)
+		else:
+			# 导出为内部格式(保留所有设置)
+			logger.info(f"导出世界书 '{name}' 为内部格式")
+			internal_data = worldbook_service.get_worldbook(name)
+			
+			return JSONResponse(
+				content=internal_data,
+				headers={
+					"Content-Disposition": f"attachment; filename={name}.json"
+				}
+			)
+	except FileNotFoundError as e:
+		raise HTTPException(status_code=404, detail=str(e))
+	except Exception as e:
+		logger.error(f"Failed to export worldbook '{name}': {str(e)}")
+		raise HTTPException(status_code=500, detail=str(e))
+
 @router.get("/{name}", response_model=Dict[str, Any])
 async def get_worldbook(name: str):
 	"""
@@ -212,42 +286,4 @@ async def import_worldbook(name: str, file: UploadFile = File(...)):
 		raise HTTPException(status_code=400, detail=str(e))
 	except Exception as e:
 		logger.error(f"Failed to import worldbook '{name}': {str(e)}")
-		raise HTTPException(status_code=500, detail=str(e))
-
-@router.get("/{name}/export")
-async def export_worldbook(name: str, format: str = "internal"):
-	"""
-	导出世界书(支持 internal 和 sillytavern 两种格式)
-	
-	Args:
-		name: 世界书名称
-		format: 导出格式 ('internal' 或 'sillytavern'),默认 internal
-	"""
-	try:
-		if format.lower() == "sillytavern":
-			# 导出为 SillyTavern 格式(可能丢失特殊设置)
-			logger.info(f"导出世界书 '{name}' 为 SillyTavern 格式")
-			st_data = worldbook_service.export_to_sillytavern(name)
-			
-			return JSONResponse(
-				content=st_data,
-				headers={
-					"Content-Disposition": f"attachment; filename={name}_sillytavern.json"
-				}
-			)
-		else:
-			# 导出为内部格式(保留所有设置)
-			logger.info(f"导出世界书 '{name}' 为内部格式")
-			internal_data = worldbook_service.get_worldbook(name)
-			
-			return JSONResponse(
-				content=internal_data,
-				headers={
-					"Content-Disposition": f"attachment; filename={name}.json"
-				}
-			)
-	except FileNotFoundError as e:
-		raise HTTPException(status_code=404, detail=str(e))
-	except Exception as e:
-		logger.error(f"Failed to export worldbook '{name}': {str(e)}")
 		raise HTTPException(status_code=500, detail=str(e))

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import usePresetStore from '../../../../Store/SideBarLeft/PresetSlice';
-import useSideBarLeftStore from '../../../../Store/SideBarLeft/SideBarLeftSlice';
 import './Presets.css';
 
 const PresetPanel = () => {
@@ -10,6 +9,8 @@ const PresetPanel = () => {
     presets,
     isLoadingPresets,
     promptComponents,
+    currentPage,
+    pageSize,
     setSelectedPreset,
     updateParameter,
     saveCurrentAsPreset,
@@ -22,13 +23,18 @@ const PresetPanel = () => {
     updateComponent,
     addComponent,
     removeComponent,
-    moveComponent
+    moveComponent,
+    setCurrentPage,
+    setPageSize,
+    getCurrentPagePresets,
+    getTotalPages
   } = usePresetStore();
 
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [showComponentEditDialog, setShowComponentEditDialog] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
   const [newPresetName, setNewPresetName] = useState('');
   const [editPresetId, setEditPresetId] = useState('');
   const [editPresetName, setEditPresetName] = useState('');
@@ -44,25 +50,48 @@ const PresetPanel = () => {
   const [draggedItem, setDraggedItem] = useState(null);
   const [dragOverItem, setDragOverItem] = useState(null);
   
-  // 获取当前激活的分页
-  const { activeTab } = useSideBarLeftStore();
-  
-  // 记录上一次的分页状态
-  const prevActiveTabRef = React.useRef(activeTab);
+  // 点击外部关闭下拉菜单
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (showActionsMenu && !event.target.closest('.actions-dropdown')) {
+        setShowActionsMenu(false);
+      }
+    };
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showActionsMenu]);
 
-  // 参数描述映射
+  // 计算分页数据
+  const currentPagePresets = getCurrentPagePresets();
+  const totalPages = getTotalPages();
+
+  // 参数描述映射（全名用于悬浮提示）
   const parameterDescriptions = {
     temperature: "生成温度，控制随机性(0-2)",
-    frequency_penalty: "频率惩罚，降低重复token概率",
-    presence_penalty: "存在惩罚，鼓励谈论新话题",
-    top_p: "核采样，控制词汇选择范围",
+    freq_penalty: "频率惩罚，降低重复token概率(-2到2)",
+    pres_penalty: "存在惩罚，鼓励谈论新话题(-2到2)",
+    top_p: "核采样，控制词汇选择范围(0-1)",
     top_k: "随机采样范围，从概率最高的K个词中选择",
-    max_context: "上下文窗口大小(Token上限)",
+    max_ctx: "上下文窗口大小(Token上限)",
     max_tokens: "单次回复的最大长度",
-    max_context_unlocked: "是否允许超出限制的上下文",
-    stream_openai: "是否使用流式输出",
     seed: "随机种子(-1为随机)",
     n: "生成回复的数量"
+  };
+
+  // 参数简写映射
+  const parameterLabels = {
+    temperature: "温度",
+    freq_penalty: "频惩",
+    pres_penalty: "存惩",
+    top_p: "Top-P",
+    top_k: "Top-K",
+    max_ctx: "上下文",
+    max_tokens: "MaxTok",
+    seed: "种子",
+    n: "数量"
   };
 
   // 显示工具提示
@@ -83,26 +112,25 @@ const PresetPanel = () => {
   // 处理参数更新
   const handleParameterChange = (name, value) => {
     let convertedValue = value;
-    if (name === 'temperature' || name === 'frequency_penalty' || name === 'presence_penalty' || name === 'top_p') {
+    if (name === 'temperature' || name === 'freq_penalty' || name === 'pres_penalty' || name === 'top_p') {
       convertedValue = parseFloat(value);
-    } else if (name === 'top_k' || name === 'max_context' || name === 'max_tokens' || name === 'seed' || name === 'n') {
+    } else if (name === 'top_k' || name === 'max_ctx' || name === 'max_tokens' || name === 'seed' || name === 'n') {
       convertedValue = parseInt(value, 10);
-    } else if (name === 'max_context_unlocked' || name === 'stream_openai') {
-      convertedValue = value;
     }
 
-    updateParameter({ name, value: convertedValue });
+    // 将简写参数名转换回原始参数名
+    const paramNameMap = {
+      'freq_penalty': 'frequency_penalty',
+      'pres_penalty': 'presence_penalty',
+      'max_ctx': 'max_context'
+    };
+    
+    const actualParamName = paramNameMap[name] || name;
+    updateParameter({ name: actualParamName, value: convertedValue });
   };
 
-  // 加载预设列表 - 只在切换到预设分页时刷新
-  useEffect(() => {
-    // 检测是否从其他分页切换到预设分页
-    if (activeTab === 'presets' && prevActiveTabRef.current !== 'presets') {
-      fetchPresets();
-    }
-    // 更新上一次的分页状态
-    prevActiveTabRef.current = activeTab;
-  }, [activeTab, fetchPresets]);
+  // 加载预设列表 - 由 SideBarLeft 标签切换时触发
+  // 注意：fetchPresets 已在 SideBarLeft.jsx 的 handleTabClick 中调用
 
   // 保存当前设置为预设
   const handleSavePreset = async () => {
@@ -111,7 +139,8 @@ const PresetPanel = () => {
         await saveCurrentAsPreset({ name: newPresetName });
         setNewPresetName('');
         setShowSaveDialog(false);
-        // 重新加载预设列表
+        // 重新加载预设列表并重置到第一页
+        setCurrentPage(1);
         fetchPresets();
       } catch (error) {
         console.error('保存预设失败:', error);
@@ -141,21 +170,73 @@ const PresetPanel = () => {
   const handleImportPreset = async () => {
     try {
       const importedPreset = JSON.parse(importPresetData);
-      if (importedPreset.name && importedPreset.parameters) {
-        await saveCurrentAsPreset({ name: importedPreset.name });
+      
+      // 支持内部结构和SillyTavern结构
+      let presetName = '';
+      let importedParameters = {};
+      let importedComponents = [];
+      
+      // 检测是否为内部结构（有 entries 字段）
+      if (importedPreset.entries && Array.isArray(importedPreset.entries)) {
+        // 内部结构
+        presetName = importedPreset.name;
+        importedParameters = {
+          temperature: importedPreset.temperature,
+          top_p: importedPreset.topP,
+          top_k: importedPreset.topK,
+          frequency_penalty: importedPreset.frequencyPenalty,
+          presence_penalty: importedPreset.presencePenalty,
+          max_tokens: importedPreset.maxLength
+        };
+        
+        // 转换 entries 为 promptComponents 格式
+        importedComponents = importedPreset.entries.map(entry => ({
+          identifier: entry.identifier,
+          name: entry.name,
+          content: entry.content || '',
+          enabled: entry.enabled !== false,
+          role: entry.role === 'system' ? 0 : entry.role === 'user' ? 1 : 2,
+          system_prompt: entry.role === 'system',
+          marker: entry.isSystemNode || false
+        })).sort((a, b) => {
+          const orderA = importedPreset.entries.find(e => e.identifier === a.identifier)?.order || 0;
+          const orderB = importedPreset.entries.find(e => e.identifier === b.identifier)?.order || 0;
+          return orderA - orderB;
+        });
+      }
+      // 兼容SillyTavern结构（有 parameters 和 promptComponents 字段）
+      else if (importedPreset.name && (importedPreset.parameters || importedPreset.temperature)) {
+        presetName = importedPreset.name;
+        importedParameters = importedPreset.parameters || {
+          temperature: importedPreset.temperature,
+          frequency_penalty: importedPreset.frequency_penalty,
+          presence_penalty: importedPreset.presence_penalty,
+          top_p: importedPreset.top_p,
+          top_k: importedPreset.top_k,
+          max_tokens: importedPreset.max_tokens || importedPreset.openai_max_tokens
+        };
+        importedComponents = importedPreset.promptComponents || [];
+      }
+      
+      if (presetName) {
+        await saveCurrentAsPreset({ name: presetName });
+        
         // 更新参数
-        Object.keys(importedPreset.parameters).forEach(key => {
-          updateParameter({ name: key, value: importedPreset.parameters[key] });
+        Object.keys(importedParameters).forEach(key => {
+          if (importedParameters[key] !== undefined) {
+            updateParameter({ name: key, value: importedParameters[key] });
+          }
         });
 
         // 更新组件列表
-        if (importedPreset.promptComponents) {
-          setPromptComponents(importedPreset.promptComponents);
+        if (importedComponents.length > 0) {
+          setPromptComponents(importedComponents);
         }
 
         setImportPresetData('');
         setShowImportDialog(false);
-        // 重新加载预设列表
+        // 重新加载预设列表并重置到第一页
+        setCurrentPage(1);
         fetchPresets();
       }
     } catch (error) {
@@ -169,10 +250,31 @@ const PresetPanel = () => {
     if (selectedPreset) {
       const preset = presets.find(p => p.id === selectedPreset);
       if (preset) {
+        // 使用内部专有结构导出
         const exportData = {
-          ...preset,
-          parameters,
-          promptComponents
+          // GenerationPreset 部分
+          id: selectedPreset,
+          name: preset.name,
+          temperature: parameters.temperature,
+          topP: parameters.top_p,
+          topK: parameters.top_k,
+          frequencyPenalty: parameters.frequency_penalty,
+          presencePenalty: parameters.presence_penalty,
+          maxLength: parameters.max_tokens,
+          isDefault: false,
+          
+          // PromptPresetView 部分
+          characterId: 'global',
+          entries: promptComponents.map((component, index) => ({
+            identifier: component.identifier,
+            name: component.name,
+            enabled: component.enabled !== false,
+            content: component.content || '',
+            order: index,
+            role: component.role === 0 ? 'system' : component.role === 1 ? 'user' : 'ai',
+            tokenCount: component.content ? component.content.length : 0,
+            isSystemNode: component.marker || false
+          }))
         };
         const dataStr = JSON.stringify(exportData, null, 2);
         const dataBlob = new Blob([dataStr], { type: 'application/json' });
@@ -208,11 +310,24 @@ const PresetPanel = () => {
     setShowComponentEditDialog(true);
   };
 
-  // 查看组件内容
+  // 查看/编辑组件内容 - 实时获取引用内容
   const handleViewComponent = (index) => {
+    const component = promptComponents[index];
+    
+    // 如果是固定组件，实时从其他前端部件获取内容
+    if (component.marker) {
+      // TODO: 根据component.identifier从对应的Store中实时获取内容
+      // 例如：chatHistory -> 从ChatBoxSlice获取当前聊天记录
+      // charDescription -> 从CharacterSlice获取角色描述
+      // 这里先显示提示信息
+      setEditComponentContent(`[实时内容将从 ${component.name} 动态加载]\n\n当前暂不支持预览，该组件会在发送消息时自动从系统获取最新内容。`);
+    } else {
+      // 可编辑组件，显示保存的内容
+      setEditComponentContent(component.content || '');
+    }
+    
     setEditingComponentIndex(index);
-    setEditComponentContent(promptComponents[index].content);
-    setIsEditing(false);
+    setIsEditing(!component.marker); // 固定组件不可编辑
     setShowComponentEditDialog(true);
   };
 
@@ -303,14 +418,7 @@ const PresetPanel = () => {
       {/* 顶部：预设选择与操作 */}
       <div className="preset-header">
         {/* 预设选择下拉框 */}
-        <div className="preset-select-container">
-          <label
-            className="preset-label"
-            onMouseEnter={(e) => showTooltip(e, "选择预设配置")}
-            onMouseLeave={hideTooltip}
-          >
-            预设:
-          </label>
+        <div className="preset-select-wrapper">
           <select
             className="preset-select"
             value={selectedPreset}
@@ -318,55 +426,76 @@ const PresetPanel = () => {
             disabled={isLoadingPresets}
           >
             <option value="">{isLoadingPresets ? "加载中..." : "选择预设..."}</option>
-            {presets.map(preset => (
+            {currentPagePresets.map(preset => (
               <option key={preset.id} value={preset.id}>{preset.name}</option>
             ))}
           </select>
-        </div>
-
-        {/* 操作按钮 */}
-        <div className="preset-actions">
-          <button
-            className="preset-action-btn"
-            onClick={() => setShowSaveDialog(true)}
-            onMouseEnter={(e) => showTooltip(e, "保存当前设置为新预设")}
-            onMouseLeave={hideTooltip}
-          >
-            💾
-          </button>
-          <button
-            className="preset-action-btn"
-            onClick={() => {
-              if (selectedPreset) {
-                const preset = presets.find(p => p.id === selectedPreset);
-                if (preset) {
-                  setEditPresetId(selectedPreset);
-                  setEditPresetName(preset.name);
-                  setShowEditDialog(true);
-                }
-              }
-            }}
-            onMouseEnter={(e) => showTooltip(e, "编辑当前预设")}
-            onMouseLeave={hideTooltip}
-          >
-            ✏️
-          </button>
-          <button
-            className="preset-action-btn"
-            onClick={() => setShowImportDialog(true)}
-            onMouseEnter={(e) => showTooltip(e, "导入预设")}
-            onMouseLeave={hideTooltip}
-          >
-            📥
-          </button>
-          <button
-            className="preset-action-btn"
-            onClick={handleExportPreset}
-            onMouseEnter={(e) => showTooltip(e, "导出当前预设")}
-            onMouseLeave={hideTooltip}
-          >
-            📤
-          </button>
+          
+          {/* 操作下拉菜单 */}
+          <div className="actions-dropdown">
+            <button
+              className="dropdown-toggle"
+              onClick={() => setShowActionsMenu(!showActionsMenu)}
+              onMouseEnter={(e) => showTooltip(e, "更多操作")}
+              onMouseLeave={hideTooltip}
+            >
+              ⚙️
+            </button>
+            
+            {showActionsMenu && (
+              <div className="dropdown-menu">
+                <button
+                  className="dropdown-item"
+                  title="将当前的参数设置和组件配置保存为新的预设"
+                  onClick={() => {
+                    setShowSaveDialog(true);
+                    setShowActionsMenu(false);
+                  }}
+                >
+                  💾 保存为新预设
+                </button>
+                <button
+                  className="dropdown-item"
+                  disabled={!selectedPreset}
+                  title="修改当前选中预设的名称"
+                  onClick={() => {
+                    if (selectedPreset) {
+                      const preset = presets.find(p => p.id === selectedPreset);
+                      if (preset) {
+                        setEditPresetId(selectedPreset);
+                        setEditPresetName(preset.name);
+                        setShowEditDialog(true);
+                      }
+                    }
+                    setShowActionsMenu(false);
+                  }}
+                >
+                  ✏️ 编辑名称
+                </button>
+                <button
+                  className="dropdown-item"
+                  title="从 JSON 文件导入预设配置"
+                  onClick={() => {
+                    setShowImportDialog(true);
+                    setShowActionsMenu(false);
+                  }}
+                >
+                  📥 导入预设
+                </button>
+                <button
+                  className="dropdown-item"
+                  disabled={!selectedPreset}
+                  title="将当前预设导出为 JSON 文件"
+                  onClick={() => {
+                    handleExportPreset();
+                    setShowActionsMenu(false);
+                  }}
+                >
+                  📤 导出预设
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -456,29 +585,38 @@ const PresetPanel = () => {
           onClick={toggleParametersExpanded}
         >
           <span>参数设置</span>
+          {/* 生成数量 - 放在标题栏旁边 */}
+          <div className="header-parameter">
+            <label
+              className="header-param-label"
+              onMouseEnter={(e) => showTooltip(e, parameterDescriptions.n)}
+              onMouseLeave={hideTooltip}
+            >
+              {parameterLabels.n}
+            </label>
+            <input
+              type="number"
+              min="1"
+              value={parameters.n}
+              onChange={(e) => handleParameterChange('n', e.target.value)}
+              className="header-param-input"
+              onClick={(e) => e.stopPropagation()} // 防止点击输入框时折叠
+            />
+          </div>
           <span className={`expand-icon ${isParametersExpanded ? 'expanded' : ''}`}>▼</span>
         </div>
 
         {isParametersExpanded && (
           <div className="preset-parameters">
-            {/* 温度滑块 */}
-            <div className="parameter-row">
+            {/* 温度输入框 */}
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
+                className="parameter-label-compact"
                 onMouseEnter={(e) => showTooltip(e, parameterDescriptions.temperature)}
                 onMouseLeave={hideTooltip}
               >
-                Temperature
+                {parameterLabels.temperature}
               </label>
-              <input
-                type="range"
-                min="0"
-                max="2"
-                step="0.1"
-                value={parameters.temperature}
-                onChange={(e) => handleParameterChange('temperature', e.target.value)}
-                className="parameter-slider"
-              />
               <input
                 type="number"
                 min="0"
@@ -486,86 +624,59 @@ const PresetPanel = () => {
                 step="0.1"
                 value={parameters.temperature}
                 onChange={(e) => handleParameterChange('temperature', e.target.value)}
-                className="parameter-number"
+                className="parameter-input-compact"
               />
             </div>
 
-            {/* 频率惩罚滑块 */}
-            <div className="parameter-row">
+            {/* 频率惩罚输入框 */}
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
-                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.frequency_penalty)}
+                className="parameter-label-compact"
+                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.freq_penalty)}
                 onMouseLeave={hideTooltip}
               >
-                Frequency Penalty
+                {parameterLabels.freq_penalty}
               </label>
-              <input
-                type="range"
-                min="-2"
-                max="2"
-                step="0.1"
-                value={parameters.frequency_penalty}
-                onChange={(e) => handleParameterChange('frequency_penalty', e.target.value)}
-                className="parameter-slider"
-              />
               <input
                 type="number"
                 min="-2"
                 max="2"
                 step="0.1"
                 value={parameters.frequency_penalty}
-                onChange={(e) => handleParameterChange('frequency_penalty', e.target.value)}
-                className="parameter-number"
+                onChange={(e) => handleParameterChange('freq_penalty', e.target.value)}
+                className="parameter-input-compact"
               />
             </div>
 
-            {/* 存在惩罚滑块 */}
-            <div className="parameter-row">
+            {/* 存在惩罚输入框 */}
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
-                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.presence_penalty)}
+                className="parameter-label-compact"
+                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.pres_penalty)}
                 onMouseLeave={hideTooltip}
               >
-                Presence Penalty
+                {parameterLabels.pres_penalty}
               </label>
-              <input
-                type="range"
-                min="-2"
-                max="2"
-                step="0.1"
-                value={parameters.presence_penalty}
-                onChange={(e) => handleParameterChange('presence_penalty', e.target.value)}
-                className="parameter-slider"
-              />
               <input
                 type="number"
                 min="-2"
                 max="2"
                 step="0.1"
                 value={parameters.presence_penalty}
-                onChange={(e) => handleParameterChange('presence_penalty', e.target.value)}
-                className="parameter-number"
+                onChange={(e) => handleParameterChange('pres_penalty', e.target.value)}
+                className="parameter-input-compact"
               />
             </div>
 
-            {/* Top P 滑块 */}
-            <div className="parameter-row">
+            {/* Top P 输入框 */}
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
+                className="parameter-label-compact"
                 onMouseEnter={(e) => showTooltip(e, parameterDescriptions.top_p)}
                 onMouseLeave={hideTooltip}
               >
-                Top P
+                {parameterLabels.top_p}
               </label>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={parameters.top_p}
-                onChange={(e) => handleParameterChange('top_p', e.target.value)}
-                className="parameter-slider"
-              />
               <input
                 type="number"
                 min="0"
@@ -573,55 +684,55 @@ const PresetPanel = () => {
                 step="0.05"
                 value={parameters.top_p}
                 onChange={(e) => handleParameterChange('top_p', e.target.value)}
-                className="parameter-number"
+                className="parameter-input-compact"
               />
             </div>
 
             {/* Top K 输入框 */}
-            <div className="parameter-row">
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
+                className="parameter-label-compact"
                 onMouseEnter={(e) => showTooltip(e, parameterDescriptions.top_k)}
                 onMouseLeave={hideTooltip}
               >
-                Top K
+                {parameterLabels.top_k}
               </label>
               <input
                 type="number"
                 min="0"
                 value={parameters.top_k}
                 onChange={(e) => handleParameterChange('top_k', e.target.value)}
-                className="parameter-input"
+                className="parameter-input-compact"
               />
             </div>
 
             {/* 最大上下文输入框 */}
-            <div className="parameter-row">
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
-                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.max_context)}
+                className="parameter-label-compact"
+                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.max_ctx)}
                 onMouseLeave={hideTooltip}
               >
-                Max Context
+                {parameterLabels.max_ctx}
               </label>
               <input
                 type="number"
                 min="1"
                 max="10000000"
                 value={parameters.max_context}
-                onChange={(e) => handleParameterChange('max_context', e.target.value)}
-                className="parameter-input"
+                onChange={(e) => handleParameterChange('max_ctx', e.target.value)}
+                className="parameter-input-compact"
               />
             </div>
 
             {/* 最大Token输入框 */}
-            <div className="parameter-row">
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
+                className="parameter-label-compact"
                 onMouseEnter={(e) => showTooltip(e, parameterDescriptions.max_tokens)}
                 onMouseLeave={hideTooltip}
               >
-                Max Tokens
+                {parameterLabels.max_tokens}
               </label>
               <input
                 type="number"
@@ -629,78 +740,25 @@ const PresetPanel = () => {
                 max="100000"
                 value={parameters.max_tokens}
                 onChange={(e) => handleParameterChange('max_tokens', e.target.value)}
-                className="parameter-input"
+                className="parameter-input-compact"
               />
             </div>
 
             {/* 随机种子输入框 */}
-            <div className="parameter-row">
+            <div className="parameter-row-compact">
               <label
-                className="parameter-label"
+                className="parameter-label-compact"
                 onMouseEnter={(e) => showTooltip(e, parameterDescriptions.seed)}
                 onMouseLeave={hideTooltip}
               >
-                Seed
+                {parameterLabels.seed}
               </label>
               <input
                 type="number"
                 value={parameters.seed}
                 onChange={(e) => handleParameterChange('seed', e.target.value)}
-                className="parameter-input"
+                className="parameter-input-compact"
               />
-            </div>
-
-            {/* 生成数量输入框 */}
-            <div className="parameter-row">
-              <label
-                className="parameter-label"
-                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.n)}
-                onMouseLeave={hideTooltip}
-              >
-                N (生成数量)
-              </label>
-              <input
-                type="number"
-                min="1"
-                value={parameters.n}
-                onChange={(e) => handleParameterChange('n', e.target.value)}
-                className="parameter-input"
-              />
-            </div>
-
-            {/* 开关选项 */}
-            <div className="parameter-toggles">
-              <div className="toggle-row">
-                <label
-                  className="toggle-label"
-                  onMouseEnter={(e) => showTooltip(e, parameterDescriptions.max_context_unlocked)}
-                  onMouseLeave={hideTooltip}
-                >
-                  Max Context Unlocked
-                </label>
-                <input
-                  type="checkbox"
-                  checked={parameters.max_context_unlocked}
-                  onChange={(e) => handleParameterChange('max_context_unlocked', e.target.checked)}
-                  className="toggle-checkbox"
-                />
-              </div>
-
-              <div className="toggle-row">
-                <label
-                  className="toggle-label"
-                  onMouseEnter={(e) => showTooltip(e, parameterDescriptions.stream_openai)}
-                  onMouseLeave={hideTooltip}
-                >
-                  Stream Output
-                </label>
-                <input
-                  type="checkbox"
-                  checked={parameters.stream_openai}
-                  onChange={(e) => handleParameterChange('stream_openai', e.target.checked)}
-                  className="toggle-checkbox"
-                />
-              </div>
             </div>
           </div>
         )}
@@ -792,6 +850,51 @@ const PresetPanel = () => {
             onDrop={(e) => handleDrop(e, promptComponents.length)}
           />
         </div>
+
+        {/* 分页控件 */}
+        {totalPages > 1 && (
+          <div className="pagination-controls">
+            <button 
+              className="pagination-btn"
+              onClick={() => {
+                setCurrentPage(Math.max(1, currentPage - 1));
+                fetchPresets();
+              }}
+              disabled={currentPage === 1}
+            >
+              上一页
+            </button>
+            
+            <span className="pagination-info">
+              第 {currentPage} / {totalPages} 页
+            </span>
+            
+            <button 
+              className="pagination-btn"
+              onClick={() => {
+                setCurrentPage(Math.min(totalPages, currentPage + 1));
+                fetchPresets();
+              }}
+              disabled={currentPage === totalPages}
+            >
+              下一页
+            </button>
+            
+            <select 
+              className="page-size-selector"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                fetchPresets();
+              }}
+            >
+              <option value={8}>8条/页</option>
+              <option value={12}>12条/页</option>
+              <option value={20}>20条/页</option>
+              <option value={50}>50条/页</option>
+            </select>
+          </div>
+        )}
 
       </div>
     </div>

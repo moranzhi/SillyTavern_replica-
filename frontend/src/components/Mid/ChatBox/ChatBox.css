@@ -53,17 +53,27 @@
 /* 用户消息 - 右侧对齐，用色彩区分 */
 .message.user {
   align-self: stretch;
-  background: linear-gradient(to right, var(--color-accent-ultra-light), var(--color-accent-light));
+  background: linear-gradient(to right, rgba(102, 126, 234, 0.08), rgba(102, 126, 234, 0.15));
   color: var(--color-text-primary);
   border-left: 3px solid var(--color-accent);
 }
 
 /* AI 消息 - 左侧对齐，用色彩区分 */
+/* 参考 Discord/Slack/Notion 的夜间模式配色 */
 .message.ai {
   align-self: stretch;
-  background-color: var(--color-bg-elevated); /* 使用主题的浅色背景形成对比 */
+  /* 日间模式：半透明白色背景 */
+  background-color: rgba(255, 255, 255, 0.6);
   color: var(--color-text-primary);
   border-left: 3px solid transparent;
+}
+
+/* 深色主题下的 AI 消息配色优化 */
+[data-color-theme='dark'] .message.ai {
+  /* 使用深灰色背景，避免纯白色刺眼 */
+  /* 参考 VS Code / Discord 的深色模式 */
+  background-color: rgba(45, 45, 48, 0.5);
+  color: var(--color-text-primary);
 }
 
 .message-container {

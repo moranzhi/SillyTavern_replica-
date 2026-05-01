@@ -95,11 +95,11 @@ class CharacterService:
             first_mes=data.get('first_mes', ''),
             mes_example=data.get('mes_example', ''),
             categories=data.get('categories', []),
+            tags=data.get('tags', []),  # ✅ 使用标签数组
             worldInfoId=data.get('worldInfoId'),
             outputSchema=data.get('outputSchema'),
             avatarPath=avatar_path,
             alternate_greetings=data.get('alternate_greetings', []),
-            tags=data.get('tags', []),
             createdAt=data.get('createdAt', int(datetime.now().timestamp())),
             updatedAt=data.get('updatedAt', int(datetime.now().timestamp())),
             lastChatAt=last_chat_at,

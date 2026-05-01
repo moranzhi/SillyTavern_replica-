@@ -1,6 +1,6 @@
 /* ApiConfig - Compact Modern Design */
 .api-config-container {
-  padding: var(--spacing-md);
+  padding: 0; /* sidebar-content已有padding，这里不需要 */
   color: var(--color-text-primary);
   height: 100%;
   overflow-y: auto;

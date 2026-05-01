@@ -3,12 +3,15 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # 1. 动态计算项目根目录
-# 假设 config.py 位于 backend/core/ 目录下
-# __file__ 指向本文件的绝对路径
-# .parent 指向 backend/core/ 目录
-# .parent.parent 指向 backend/ 目录
-# .parent.parent.parent 指向项目根目录 (即包含 backend/ 和 frontend/ 的目录)
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+# 在 Docker 环境中：config.py 位于 /app/core/，需要向上2级到 /app/
+# 在本地开发中：config.py 位于 backend/core/，需要向上3级到项目根目录
+_config_path = Path(__file__).resolve()
+if _config_path.parent.parent.name == 'app':
+    # Docker 环境：/app/core/config.py -> /app/
+    PROJECT_ROOT = _config_path.parent.parent
+else:
+    # 本地开发：backend/core/config.py -> 项目根目录
+    PROJECT_ROOT = _config_path.parent.parent.parent
 
 # 2. 加载 .env 文件
 # 假设 .env 文件位于项目根目录下

@@ -1,6 +1,6 @@
 1// frontend-react/src/components/SideBarLeft/tabs/CharacterCard/CharacterCard.jsx
-import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
-import { useCharacterStore } from '../../../../Store/SideBarLeft';
+import React, { useState, useEffect, useRef, useCallback, memo } from 'react'; // ✅ 保留 useState 用于 exportFormat
+import { useCharacterStore, useCharacterCardUIStore } from '../../../../Store/SideBarLeft'; // ✅ 新增
 import useChatBoxStore from '../../../../Store/Mid/ChatBoxSlice';
 import './CharacterCard.css';
 
@@ -76,23 +76,32 @@ const CharacterCard = () => {
     selectedCharacter,
     isLoading,
     error,
-    currentPage,
-    pageSize,
     characterChats,
     fetchCharacters,
     selectCharacter,
     deleteCharacter,
     exportCharacterAsPng,
-    setCurrentPage,
-    setPageSize,
-    getCurrentPageCharacters,
-    getTotalPages,
     fetchCharacterChats
   } = useCharacterStore();
 
-  const [filterTag, setFilterTag] = useState('');
-  const [isEditing, setIsEditing] = useState(false); // 是否处于编辑模式
-  const [editForm, setEditForm] = useState(null); // 编辑表单数据
+  // ✅ 从 CharacterCardUIStore 获取 UI 状态
+  const {
+    filterTag,
+    isEditing,
+    editForm,
+    currentPage,
+    pageSize,
+    setFilterTag,
+    clearFilter,
+    startEditing,
+    cancelEditing,
+    updateEditForm,
+    setCurrentPage,
+    setPageSize,
+    nextPage,
+    prevPage
+  } = useCharacterCardUIStore();
+
   const [exportFormat, setExportFormat] = useState('png'); // 导出格式: 'png' 或 'json'
   const fileInputRef = useRef(null);
   const clickTimeoutRef = useRef(null);
@@ -117,11 +126,11 @@ const CharacterCard = () => {
     ? characters.filter(char => (char.tags || []).includes(filterTag))
     : characters;
 
-  // 获取当前页的角色数据
-  const currentPageCharacters = getCurrentPageCharacters();
-  
-  // 获取总页数
-  const totalPages = getTotalPages();
+  // ✅ 计算当前页和总页数
+  const totalPages = Math.ceil(filteredCharacters.length / pageSize) || 1;
+  const startIndex = (currentPage - 1) * pageSize;
+  const endIndex = startIndex + pageSize;
+  const currentPageCharacters = filteredCharacters.slice(startIndex, endIndex);
 
   // 处理导入文件
   const handleImport = async (event) => {
@@ -161,7 +170,7 @@ const CharacterCard = () => {
         first_mes: '',
         mes_example: '',
         categories: [],
-        tags: []
+        tags: []  // ✅ 使用标签数组
       });
     } catch (err) {
       console.error('创建失败:', err);
@@ -247,17 +256,7 @@ const CharacterCard = () => {
         selectCharacter(character);
         
         // 进入编辑模式
-        setIsEditing(true);
-        setEditForm({
-          name: character.name,
-          description: character.description || '',
-          personality: character.personality || '',
-          scenario: character.scenario || '',
-          first_mes: character.first_mes || '',
-          mes_example: character.mes_example || '',
-          categories: character.categories || [],
-          tags: character.tags || []
-        });
+        startEditing(character); // ✅ 使用 store 方法
         
         // 获取该角色的聊天列表，并自动切换到最后一个聊天
         try {
@@ -267,38 +266,19 @@ const CharacterCard = () => {
             if (chats.length > 0) {
               // 有聊天记录，切换到最后一个
               const lastChat = chats[chats.length - 1].chat_name;
+              
+              // 先设置角色和聊天，这会触发 ChatBoxStore 的监听器自动加载聊天历史
               useChatBoxStore.getState().setChatBoxRoleAndChat(character.name, lastChat);
               
               console.log(`[CharacterCard] 已切换到角色 ${character.name} 的聊天: ${lastChat}`);
             } else {
-              // 没有聊天记录，自动创建一个默认聊天
-              console.log(`[CharacterCard] 角色 ${character.name} 没有聊天，创建默认聊天...`);
+              // 没有聊天记录，只设置角色，不创建聊天文件
+              // 聊天文件将在用户发送第一条消息时创建
+              console.log(`[CharacterCard] 角色 ${character.name} 没有聊天，等待用户发送第一条消息...`);
               
-              const defaultChatName = '默认聊天';
-              
-              try {
-                const createResponse = await fetch(`/api/chat/${encodeURIComponent(character.name)}`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    chat_name: defaultChatName,
-                    metadata: {
-                      user_name: 'User',
-                      character_name: character.name
-                    }
-                  })
-                });
-                
-                if (createResponse.ok || createResponse.status === 400) {
-                  // 400 表示聊天已存在，也可以直接使用
-                  useChatBoxStore.getState().setChatBoxRoleAndChat(character.name, defaultChatName);
-                  console.log(`[CharacterCard] 已为角色 ${character.name} 设置聊天: ${defaultChatName}`);
-                } else {
-                  console.error('[CharacterCard] 创建默认聊天失败:', await createResponse.text());
-                }
-              } catch (error) {
-                console.error('[CharacterCard] 创建聊天异常:', error);
-              }
+              // 只设置角色，不设置聊天（currentChat 为 null）
+              // ChatBox 会显示开场白（临时消息），但不会保存到文件
+              useChatBoxStore.getState().setChatBoxRoleAndChat(character.name, null);
             }
           }
         } catch (error) {
@@ -312,8 +292,7 @@ const CharacterCard = () => {
 
   // 退出编辑模式
   const handleCancelEdit = () => {
-    setIsEditing(false);
-    setEditForm(null);
+    cancelEditing(); // ✅ 使用 store 方法
   };
 
   // 保存编辑
@@ -323,8 +302,7 @@ const CharacterCard = () => {
     try {
       const { updateCharacter } = useCharacterStore.getState();
       await updateCharacter(selectedCharacter.name, editForm);
-      setIsEditing(false);
-      setEditForm(null);
+      cancelEditing(); // ✅ 使用 store 方法
     } catch (err) {
       console.error('保存失败:', err);
       alert('保存失败: ' + err.message);
@@ -333,10 +311,7 @@ const CharacterCard = () => {
 
   // 处理表单字段变化
   const handleFormChange = (field, value) => {
-    setEditForm(prev => ({
-      ...prev,
-      [field]: value
-    }));
+    updateEditForm(field, value); // ✅ 使用 store 方法
   };
 
   return (
@@ -485,6 +460,24 @@ const CharacterCard = () => {
                 placeholder="标签1, 标签2, 标签3"
               />
             </div>
+            
+            <div className="form-group">
+              <label>动态表格标签 (SillyTavern 关键字机制)</label>
+              <input
+                type="text"
+                value={editForm.tags?.join(', ') || ''}
+                onChange={(e) => {
+                  // 支持多种分隔符：逗号、分号、空格
+                  const tagsList = e.target.value
+                    .split(/[,;\s]+/)
+                    .map(tag => tag.trim())
+                    .filter(tag => tag !== '');
+                  handleFormChange('tags', tagsList);
+                }}
+                placeholder="力量:80, 敏捷:65, 智力:90, HP:100"
+              />
+              <small className="form-hint">每个标签是一个键值对，用逗号/分号/空格分隔。双击右侧表格中的标签可编辑。</small>
+            </div>
           </div>
         </div>
       )}
@@ -514,7 +507,7 @@ const CharacterCard = () => {
             <div className="pagination-controls">
               <button 
                 className="pagination-btn"
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                onClick={prevPage} // ✅ 使用 store 方法
                 disabled={currentPage === 1}
               >
                 上一页
@@ -526,7 +519,7 @@ const CharacterCard = () => {
               
               <button 
                 className="pagination-btn"
-                onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                onClick={nextPage} // ✅ 使用 store 方法
                 disabled={currentPage === totalPages}
               >
                 下一页
@@ -535,7 +528,7 @@ const CharacterCard = () => {
               <select 
                 className="page-size-selector"
                 value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
+                onChange={(e) => setPageSize(Number(e.target.value))} // ✅ 使用 store 方法
               >
                 <option value={8}>8条/页</option>
                 <option value={12}>12条/页</option>

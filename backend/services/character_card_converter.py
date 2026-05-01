@@ -50,6 +50,7 @@ class CharacterCardConverter:
             first_mes=data.get('first_mes', ''),
             mes_example=data.get('mes_example', ''),
             categories=[],  # ST没有categories
+            tableHeaders=[],  # ST没有tableHeaders
             worldInfoId=extensions.get('world'),
             outputSchema=None,  # ST不支持结构化输出
             avatarPath=avatar_path,

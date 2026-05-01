@@ -108,6 +108,39 @@ const useChatBoxStore = create(
         sendMessage: async (content) => {
           const { messages, userName, characterName, currentRole, currentChat, options, wsConnection } = get();
 
+          // ✅ 如果没有 currentChat，先创建聊天文件
+          let actualChat = currentChat;
+          if (!currentChat && currentRole) {
+            console.log(`[ChatBoxStore] 检测到未选择聊天，自动创建...`);
+            try {
+              const chatName = '默认聊天';
+              const response = await fetch(`/api/chat/${encodeURIComponent(currentRole)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_name: chatName,
+                  metadata: {
+                    user_name: userName || 'User',
+                    character_name: characterName || currentRole
+                  }
+                })
+              });
+              
+              if (response.ok || response.status === 400) {
+                actualChat = chatName;
+                // 更新 currentChat
+                set({ currentChat: chatName });
+                console.log(`[ChatBoxStore] ✅ 已创建/使用聊天: ${chatName}`);
+              } else {
+                throw new Error(`创建聊天失败: ${response.status}`);
+              }
+            } catch (error) {
+              console.error('[ChatBoxStore] ❌ 创建聊天失败:', error);
+              set({ error: '创建聊天失败: ' + error.message });
+              return;
+            }
+          }
+
           // 获取 API 配置
           const apiConfigStore = useApiConfigStore.getState();
 
@@ -138,7 +171,7 @@ const useChatBoxStore = create(
           try {
             // 统一使用WebSocket处理流式和非流式输出
             const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:23337';
-            const wsUrl = `${backendUrl.replace(/^http/, 'ws')}/api/chat/${encodeURIComponent(currentRole)}/${encodeURIComponent(currentChat)}/ws`;
+            const wsUrl = `${backendUrl.replace(/^http/, 'ws')}/api/chat/${encodeURIComponent(currentRole)}/${encodeURIComponent(actualChat)}/ws`;
             const ws = new WebSocket(wsUrl);
             console.log('[WebSocket] 正在建立连接...', { url: wsUrl });
 
@@ -237,7 +270,6 @@ const useChatBoxStore = create(
             };
 
             // 发送请求到WebSocket（确保连接已建立）
-            // 发送请求到WebSocket（确保连接已建立）
             const sendAfterConnect = () => {
               if (ws.readyState === WebSocket.OPEN) {
                 console.log('[WebSocket] 发送消息', { readyState: ws.readyState });
@@ -246,7 +278,7 @@ const useChatBoxStore = create(
                   mes: content,
                   is_user: true,
                   currentRole: currentRole,
-                  currentChat: currentChat,
+                  currentChat: actualChat,  // 使用 actualChat
                   options: options,
                   apiConfig: {
                     api_url: apiConfigStore.allApis.find(api => api.category === 'text' && api.id === apiConfigStore.activeMap.text)?.api_url || '',
@@ -296,6 +328,14 @@ const useChatBoxStore = create(
 
         // 加载聊天历史
         fetchChatHistory: async (roleName, chatName) => {
+          const currentState = get();
+          
+          // 如果已经在加载中，跳过
+          if (currentState.isLoading) {
+            console.log(`[ChatBoxStore] 跳过重复加载: ${roleName}/${chatName}`);
+            return;
+          }
+          
           set({ isLoading: true, error: null });
           try {
             // 确俚chatName是字符串
@@ -331,17 +371,21 @@ const useChatBoxStore = create(
               }
             }
         
+            // 只更新消息相关状态，不更新 currentRole/currentChat（避免触发监听器）
             set({
               messages: messages,
               userName: data.metadata?.user_name || 'User',
               characterName: data.metadata?.character_name || roleName || 'Assistant',
               isLoading: false
             });
+            
+            console.log(`[ChatBoxStore] 已加载聊天: ${roleName}/${actualChatName}, 消息数: ${messages.length}`);
           } catch (error) {
             set({
               error: error.message,
               isLoading: false
             });
+            console.error('[ChatBoxStore] 加载聊天失败:', error);
           }
         },
 
@@ -483,16 +527,49 @@ const useChatBoxStore = create(
 useChatBoxStore.subscribe(
   (state) => ({ role: state.currentRole, chat: state.currentChat }),
   ({ role, chat }, prev) => {
+    console.log(`[ChatBoxStore 监听器] 状态变化检测:`, {
+      当前: { role, chat },
+      之前: prev,
+      角色变化: role !== prev.role,
+      聊天变化: chat !== prev.chat
+    });
+    
     // 只有当角色或聊天发生变化时才处理
     if (role !== prev.role || chat !== prev.chat) {
-      // 确保角色和聊天都存在且不为null
-      if (role && chat) {
-        // 确保chat是字符串，如果是对象则提取chat_name
-        const actualChat = typeof chat === 'object' && chat !== null ? chat.chat_name : chat;
-        useChatBoxStore.getState().fetchChatHistory(role, actualChat);
+      // 确保角色存在
+      if (role) {
+        // 如果聊天也存在，加载聊天历史
+        if (chat) {
+          // 确俚chat是字符串，如果是对象则提取chat_name
+          const actualChat = typeof chat === 'object' && chat !== null ? chat.chat_name : chat;
+          
+          // 检查是否已经在加载中，避免重复加载
+          const currentState = useChatBoxStore.getState();
+          console.log(`[ChatBoxStore 监听器] isLoading 状态:`, currentState.isLoading);
+          
+          if (!currentState.isLoading) {
+            console.log(`[ChatBoxStore 监听器] ✅ 开始加载聊天: ${role}/${actualChat}`);
+            useChatBoxStore.getState().fetchChatHistory(role, actualChat);
+          } else {
+            console.log(`[ChatBoxStore 监听器] ⏭️ 跳过加载，正在加载中: ${role}/${actualChat}`);
+          }
+        } else {
+          // 聊天为 null，只设置角色，不加载聊天（等待用户发送第一条消息）
+          console.log(`[ChatBoxStore 监听器] ℹ️ 只设置角色，未选择聊天: ${role}`);
+          useChatBoxStore.setState({
+            currentRole: role,
+            currentChat: null,
+            messages: [],  // 清空消息
+            characterName: role  // 使用角色名作为显示名称
+          });
+        }
       } else {
+        // 角色也为 null，完全清空
+        console.log(`[ChatBoxStore 监听器] 🗑️ 清空所有状态`);
         useChatBoxStore.getState().clearChatHistory();
       }
+    } else {
+      console.log(`[ChatBoxStore 监听器] ⏸️ 无变化，不触发加载`);
     }
   },
   { equalityFn: (a, b) => a.role === b.role && a.chat === b.chat }

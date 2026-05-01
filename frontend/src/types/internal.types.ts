@@ -134,8 +134,17 @@ export interface ChatHeader {
   /** AI 角色名称 */
   characterName: string;
   
-  /** 表格内容（对应角色卡的 outputSchema 字段的值） */
-  tableData?: Record<string, unknown>;
+  /** 动态表格表头 (从角色卡继承) */
+  tableHeaders?: string[];
+  
+  /** 表格默认值 (键为表头名,值为默认值) */
+  tableDefaults?: Record<string, unknown>;
+  
+  /** 表格数据行 (每行是一个字典) */
+  tableData?: Record<string, unknown>[];
+  
+  /** 表格数据行时间戳 (键为行索引,值为更新时间戳) */
+  tableTimestamps?: Record<number, number>;
   
   /** 创建时间戳 */
   createdAt: number;

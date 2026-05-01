@@ -33,15 +33,27 @@ const Dice = () => {
       };
     }
     
-    // 解析多个骰子组合,如 "1d4+1d3"
+    // 解析多个骰子组合,如 "1d4+1d3" 或 "1d10-1d6"
     const parts = expr.split(/(?=[+-])/);
     const components = [];
     let total = 0;
     let detail = [];
     
     for (const part of parts) {
+      // 提取符号（如果有）
+      let sign = 1;
+      let cleanPart = part;
+      
+      if (part.startsWith('+')) {
+        sign = 1;
+        cleanPart = part.substring(1);
+      } else if (part.startsWith('-')) {
+        sign = -1;
+        cleanPart = part.substring(1);
+      }
+      
       // 匹配 NdM 格式
-      const diceMatch = part.match(/^(\d*)d(\d+)$/i);
+      const diceMatch = cleanPart.match(/^(\d*)d(\d+)$/i);
       if (diceMatch) {
         const count = diceMatch[1] ? parseInt(diceMatch[1]) : 1;
         const sides = parseInt(diceMatch[2]);
@@ -53,25 +65,26 @@ const Dice = () => {
         }
         
         const sum = rolls.reduce((a, b) => a + b, 0);
-        total += sum;
+        total += sign * sum;  // 应用符号
         
         components.push({
           type: 'dice',
           count,
           sides,
           rolls,
-          sum
+          sum: sign * sum
         });
         
-        detail.push(`${count}d${sides}=[${rolls.join(',')}]`);
+        const signStr = sign > 0 && detail.length > 0 ? '+' : '';
+        detail.push(`${signStr}${count}d${sides}=[${rolls.join(',')}]`);
       } else {
-        // 匹配固定数值(带符号)
-        const fixedMatch = part.match(/^([+-])(\d+)$/);
+        // 匹配固定数值
+        const fixedMatch = cleanPart.match(/^(\d+)$/);
         if (fixedMatch) {
-          const sign = fixedMatch[1] === '+' ? 1 : -1;
-          const value = parseInt(fixedMatch[2]);
+          const value = parseInt(fixedMatch[1]);
           total += sign * value;
-          detail.push(`${sign > 0 ? '+' : '-'}${value}`);
+          const signStr = sign > 0 && detail.length > 0 ? '+' : '';
+          detail.push(`${signStr}${value}`);
         }
       }
     }
