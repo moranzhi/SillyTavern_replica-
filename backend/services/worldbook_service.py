@@ -60,10 +60,14 @@ class WorldBookService:
                 with open(json_file, 'r', encoding='utf-8') as f:
                     data = json.load(f)
                 
+                # 内部格式：entries 是列表
+                entries = data.get("entries", [])
+                entries_count = len(entries) if isinstance(entries, list) else 0
+                
                 worldbooks.append({
                     "name": data.get("name", json_file.stem),
                     "description": data.get("description", ""),
-                    "entries_count": len(data.get("entries", [])),
+                    "entries_count": entries_count,
                     "createdAt": data.get("createdAt", 0),
                     "updatedAt": data.get("updatedAt", 0)
                 })
@@ -165,21 +169,41 @@ class WorldBookService:
         return True
     
     @staticmethod
-    def list_entries(name: str) -> List[Dict[str, Any]]:
+    def list_entries(name: str, page: int = 1, page_size: int = 20) -> Dict[str, Any]:
         """
-        获取世界书的所有条目
+        获取世界书的条目列表（支持分页）
         
         Args:
             name: 世界书名称
+            page: 页码，从1开始
+            page_size: 每页数量，默认20
             
         Returns:
-            条目列表
+            包含条目列表和分页信息的字典
         """
         data = WorldBookService._load_worldbook(name)
         if not data:
             raise FileNotFoundError(f"Worldbook '{name}' not found")
         
-        return data.get("entries", [])
+        # 内部格式：entries 是列表
+        all_entries = data.get("entries", [])
+        if not isinstance(all_entries, list):
+            all_entries = []
+        
+        total = len(all_entries)
+        
+        # 计算分页
+        start_idx = (page - 1) * page_size
+        end_idx = start_idx + page_size
+        paginated_entries = all_entries[start_idx:end_idx]
+        
+        return {
+            "entries": paginated_entries,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": (total + page_size - 1) // page_size  # 向上取整
+        }
     
     @staticmethod
     def get_entry(name: str, uid: str) -> Dict[str, Any]:
@@ -197,8 +221,13 @@ class WorldBookService:
         if not data:
             raise FileNotFoundError(f"Worldbook '{name}' not found")
         
-        for entry in data.get("entries", []):
-            if entry.get("uid") == uid:
+        # 内部格式：entries 是列表
+        entries = data.get("entries", [])
+        if not isinstance(entries, list):
+            entries = []
+        
+        for entry in entries:
+            if entry.get("uid") == uid or str(entry.get("uid")) == uid:
                 return entry
         
         raise FileNotFoundError(f"Entry '{uid}' not found in worldbook '{name}'")

@@ -53,6 +53,12 @@ const useWorldBookStore = create((set, get) => ({
   currentWorldBook: null, // 当前选中的世界书
   currentEntries: [], // 当前世界书的条目列表
   currentEntry: null, // 当前选中的条目
+  entriesPagination: { // 条目分页信息
+    total: 0,
+    page: 1,
+    page_size: 20,
+    total_pages: 0
+  },
   loading: false, // 加载状态
   error: null, // 错误信息
   success: false, // 操作成功状态
@@ -116,8 +122,7 @@ const useWorldBookStore = create((set, get) => ({
       return {
         loading: false,
         globalWorldBooks: updatedGlobalBooks,
-        success: true,
-        message: isGlobal ? `已将 "${name}" 设为全局世界书` : `已取消 "${name}" 的全局状态`
+        error: null
       };
     });
   },
@@ -130,7 +135,18 @@ const useWorldBookStore = create((set, get) => ({
       const data = await handleResponse(response);
 
       // 从 LocalStorage 获取全局世界书列表
-      const globalBooks = loadGlobalWorldBooks();
+      let globalBooks = loadGlobalWorldBooks();
+      
+      // 清理 LocalStorage 中已不存在的世界书
+      const existingWorldBookNames = new Set(data.map(wb => wb.name));
+      const cleanedGlobalBooks = globalBooks.filter(wb => existingWorldBookNames.has(wb.name));
+      
+      // 如果有被清理的项，更新 LocalStorage
+      if (cleanedGlobalBooks.length !== globalBooks.length) {
+        console.log(`清理了 ${globalBooks.length - cleanedGlobalBooks.length} 个不存在的全局世界书`);
+        saveGlobalWorldBooks(cleanedGlobalBooks);
+        globalBooks = cleanedGlobalBooks;
+      }
 
       set({
         loading: false,
@@ -333,18 +349,24 @@ const useWorldBookStore = create((set, get) => ({
     }
   },
 
-  // 异步操作：获取世界书的所有条目
-  fetchWorldBookEntries: async (name) => {
+  // 异步操作：获取世界书的所有条目（支持分页）
+  fetchWorldBookEntries: async (name, page = 1, page_size = 20) => {
     set({ loading: true, error: null });
     try {
-      const response = await fetch(`/api/worldbooks/${name}/entries`);
+      const response = await fetch(`/api/worldbooks/${name}/entries?page=${page}&page_size=${page_size}`);
       const data = await handleResponse(response);
 
       set(state => {
         if (state.currentWorldBook?.name === name) {
           return {
             loading: false,
-            currentEntries: data,
+            currentEntries: data.entries || [],
+            entriesPagination: {
+              total: data.total || 0,
+              page: data.page || 1,
+              page_size: data.page_size || 20,
+              total_pages: data.total_pages || 0
+            },
             error: null
           };
         }

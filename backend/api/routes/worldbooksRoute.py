@@ -105,13 +105,22 @@ async def delete_worldbook(name: str):
 		logger.error(f"Failed to delete worldbook '{name}': {str(e)}")
 		raise HTTPException(status_code=500, detail=str(e))
 
-@router.get("/{name}/entries", response_model=List[Dict[str, Any]])
-async def list_worldbook_entries(name: str):
+@router.get("/{name}/entries", response_model=Dict[str, Any])
+async def list_worldbook_entries(
+    name: str,
+    page: int = 1,
+    page_size: int = 20
+):
 	"""
-	获取世界书的所有条目
+	获取世界书的条目列表（支持分页）
+	
+	Args:
+		name: 世界书名称
+		page: 页码，从1开始
+		page_size: 每页数量，默认20
 	"""
 	try:
-		return worldbook_service.list_entries(name)
+		return worldbook_service.list_entries(name, page, page_size)
 	except FileNotFoundError as e:
 		raise HTTPException(status_code=404, detail=str(e))
 	except Exception as e:

@@ -1,0 +1,22 @@
+{
+  "id": "test-character-3",
+  "name": "测试角色3",
+  "description": "第三个测试角色，与角色1有相同的tag",
+  "personality": "活泼、开朗、爱开玩笑",
+  "scenario": "娱乐场景",
+  "first_mes": "嘿嘿！我是测试角色3，让我们来玩吧！",
+  "mes_example": "",
+  "categories": ["测试", "娱乐"],
+  "tags": ["test", "demo", "fun"],
+  "worldInfoId": null,
+  "outputSchema": null,
+  "avatarPath": null,
+  "alternate_greetings": [
+    "哟呼！"
+  ],
+  "createdAt": 1700000200,
+  "updatedAt": 1700000200,
+  "lastChatAt": null,
+  "isFavorite": false,
+  "version": 1
+}
