@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react'; // ✅ 保留 useState 用于 exportFormat
 import { useCharacterStore, useCharacterCardUIStore } from '../../../../Store/SideBarLeft'; // ✅ 新增
 import useChatBoxStore from '../../../../Store/Mid/ChatBoxSlice';
+import useWorldBookStore from '../../../../Store/SideBarLeft/WorldBookSlice'; // 引入世界书 Store
 import './CharacterCard.css';
 
 // 优化的角色卡片项组件 - 使用 memo 和 useCallback
@@ -54,8 +55,8 @@ const CharacterItem = memo(({ character, isSelected, onSelect }) => {
         )}
         {character.tags && character.tags.length > 0 && (
           <div className="character-tags">
-            {character.tags.slice(0, 3).map(tag => (
-              <span key={tag} className="tag">{tag}</span>
+            {character.tags.slice(0, 3).map((tag, index) => (
+              <span key={`tag-${character.id}-${tag}-${index}`} className="tag">{tag}</span>
             ))}
           </div>
         )}
@@ -86,13 +87,14 @@ const CharacterCard = () => {
 
   // ✅ 从 CharacterCardUIStore 获取 UI 状态
   const {
-    filterTag,
+    filterTags,
     isEditing,
     editForm,
     currentPage,
     pageSize,
-    setFilterTag,
-    clearFilter,
+    toggleFilterTag,
+    removeFilterTag,
+    clearAllFilters,
     startEditing,
     cancelEditing,
     updateEditForm,
@@ -102,13 +104,17 @@ const CharacterCard = () => {
     prevPage
   } = useCharacterCardUIStore();
 
+  // 引入世界书 Store
+  const { worldBooks, fetchWorldBooks } = useWorldBookStore();
+
   const [exportFormat, setExportFormat] = useState('png'); // 导出格式: 'png' 或 'json'
   const fileInputRef = useRef(null);
   const clickTimeoutRef = useRef(null);
 
-  // 加载角色列表
+  // 加载角色列表和世界书列表
   useEffect(() => {
     fetchCharacters();
+    fetchWorldBooks(); // 加载世界书列表
     
     // 清理函数
     return () => {
@@ -121,10 +127,31 @@ const CharacterCard = () => {
   // 获取所有唯一的 tags
   const allTags = [...new Set(characters.flatMap(char => char.tags || []))];
 
-  // 过滤角色
-  const filteredCharacters = filterTag
-    ? characters.filter(char => (char.tags || []).includes(filterTag))
-    : characters;
+  // 过滤角色（支持多标签交集筛选）
+  const filteredCharacters = React.useMemo(() => {
+    if (filterTags.length === 0) return characters;
+    
+    // 分离包含和排除标签
+    const includeTags = filterTags
+      .filter(f => f.startsWith('include:'))
+      .map(f => f.substring(8));
+    
+    const excludeTags = filterTags
+      .filter(f => f.startsWith('exclude:'))
+      .map(f => f.substring(8));
+    
+    return characters.filter(char => {
+      const charTags = char.tags || [];
+      
+      // 检查是否包含所有必须的标签（交集）
+      const hasAllInclude = includeTags.every(tag => charTags.includes(tag));
+      
+      // 检查是否不包含所有排除的标签
+      const hasNoExclude = excludeTags.every(tag => !charTags.includes(tag));
+      
+      return hasAllInclude && hasNoExclude;
+    });
+  }, [characters, filterTags]);
 
   // ✅ 计算当前页和总页数
   const totalPages = Math.ceil(filteredCharacters.length / pageSize) || 1;
@@ -314,6 +341,13 @@ const CharacterCard = () => {
     updateEditForm(field, value); // ✅ 使用 store 方法
   };
 
+  // 自动调整 textarea 高度
+  const autoResizeTextarea = (e) => {
+    const textarea = e.target;
+    textarea.style.height = 'auto'; // 重置高度
+    textarea.style.height = Math.min(textarea.scrollHeight, 300) + 'px'; // 设置新高度，最大300px
+  };
+
   return (
     <div className="character-card-content">
       {/* 标题栏 */}
@@ -338,20 +372,93 @@ const CharacterCard = () => {
       {allTags.length > 0 && (
         <div className="tag-filter">
           <button
-            className={`tag-btn ${!filterTag ? 'active' : ''}`}
-            onClick={() => setFilterTag('')}
+            className={`tag-btn ${filterTags.length === 0 ? 'active' : ''}`}
+            onClick={clearAllFilters}
           >
             全部
           </button>
-          {allTags.map(tag => (
-            <button
-              key={tag}
-              className={`tag-btn ${filterTag === tag ? 'active' : ''}`}
-              onClick={() => setFilterTag(tag)}
-            >
-              {tag}
-            </button>
-          ))}
+          {allTags.map(tag => {
+            // 判断当前标签的状态
+            let status = 'none'; // none, include, exclude
+            const includeFilter = `include:${tag}`;
+            const excludeFilter = `exclude:${tag}`;
+            
+            if (filterTags.includes(includeFilter)) {
+              status = 'include';
+            } else if (filterTags.includes(excludeFilter)) {
+              status = 'exclude';
+            }
+            
+            return (
+              <button
+                key={tag}
+                className={`tag-btn tag-${status}`}
+                onClick={() => toggleFilterTag(tag)}
+                title={
+                  status === 'include' ? '包含该标签（再次点击排除）' : 
+                  status === 'exclude' ? '排除该标签（再次点击取消）' : 
+                  '筛选包含该标签的角色'
+                }
+              >
+                {status === 'exclude' && <span className="tag-prefix">¬</span>}
+                {tag}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      
+      {/* 当前筛选条件显示 */}
+      {filterTags.length > 0 && (
+        <div className="active-filters" style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '4px',
+          padding: '4px 6px',
+          alignItems: 'center'
+        }}>
+          <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', marginRight: '4px' }}>
+            筛选中:
+          </span>
+          {filterTags.map((filter) => {
+            const mode = filter.startsWith('include:') ? 'include' : 'exclude';
+            const tag = filter.substring(filter.indexOf(':') + 1);
+            return (
+              <span
+                key={`filter-${mode}-${tag}`}
+                className={`active-filter-tag active-filter-${mode}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '2px 8px',
+                  borderRadius: '12px',
+                  fontSize: '10px',
+                  background: mode === 'include' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                  border: `1px solid ${mode === 'include' ? '#10b981' : '#ef4444'}`,
+                  color: mode === 'include' ? '#10b981' : '#ef4444'
+                }}
+              >
+                {mode === 'exclude' && '¬'}
+                {tag}
+                <button
+                  onClick={() => removeFilterTag(tag)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    padding: '0 2px',
+                    fontSize: '12px',
+                    lineHeight: 1
+                  }}
+                  title="移除筛选"
+                >
+                  ×
+                </button>
+              </span>
+            );
+          })}
         </div>
       )}
 
@@ -372,21 +479,39 @@ const CharacterCard = () => {
       {/* 编辑模式 */}
       {isEditing && selectedCharacter && editForm && (
         <div className="character-edit-panel">
-          <div className="edit-header">
-            <span className="edit-title">编辑角色: {selectedCharacter.name}</span>
-            <div className="edit-actions">
-              <select 
-                className="export-format-selector"
-                value={exportFormat}
-                onChange={(e) => setExportFormat(e.target.value)}
-              >
-                <option value="png">🖼️ 图片</option>
-                <option value="json">📄 JSON</option>
-              </select>
-              <button className="edit-btn export" onClick={() => handleExport(selectedCharacter.name, exportFormat)}>📤 导出</button>
-              <button className="edit-btn delete" onClick={() => handleDelete(selectedCharacter.name)}>🗑️ 删除</button>
-              <button className="edit-btn save" onClick={handleSaveEdit}>💾 保存</button>
-              <button className="edit-btn cancel" onClick={handleCancelEdit}>❌ 取消</button>
+          {/* 悬浮工具栏 */}
+          <div className="floating-toolbar">
+            <div className="toolbar-content">
+              <div className="toolbar-left">
+                <span className="edit-title">编辑: {selectedCharacter.name}</span>
+              </div>
+              <div className="toolbar-actions">
+                <select 
+                  className="export-format-selector"
+                  value={exportFormat}
+                  onChange={(e) => setExportFormat(e.target.value)}
+                  title="选择导出格式"
+                >
+                  <option value="png">🖼️ PNG</option>
+                  <option value="json">📄 JSON</option>
+                </select>
+                <button className="toolbar-btn export" onClick={() => handleExport(selectedCharacter.name, exportFormat)} title="导出角色卡">
+                  📤
+                </button>
+                <button className="toolbar-btn delete" onClick={() => handleDelete(selectedCharacter.name)} title="删除角色">
+                  🗑️
+                </button>
+                <button className="toolbar-btn save" onClick={handleSaveEdit} title="保存更改">
+                  💾
+                </button>
+                <button className="toolbar-btn cancel" onClick={handleCancelEdit} title="返回列表">
+                  ←
+                </button>
+              </div>
+            </div>
+            {/* 小球指示器 */}
+            <div className="toolbar-indicator">
+              <span className="indicator-icon">⚙️</span>
             </div>
           </div>
           
@@ -399,13 +524,18 @@ const CharacterCard = () => {
                 onChange={(e) => handleFormChange('name', e.target.value)}
                 placeholder="角色名称"
               />
+              <small className="form-hint">💡 提示：修改角色名将同步重命名文件夹和所有相关引用</small>
             </div>
             
             <div className="form-group">
               <label>描述</label>
               <textarea
                 value={editForm.description}
-                onChange={(e) => handleFormChange('description', e.target.value)}
+                onChange={(e) => {
+                  handleFormChange('description', e.target.value);
+                  autoResizeTextarea(e);
+                }}
+                onInput={autoResizeTextarea}
                 placeholder="角色描述"
                 rows={6}
               />
@@ -415,7 +545,11 @@ const CharacterCard = () => {
               <label>性格</label>
               <textarea
                 value={editForm.personality}
-                onChange={(e) => handleFormChange('personality', e.target.value)}
+                onChange={(e) => {
+                  handleFormChange('personality', e.target.value);
+                  autoResizeTextarea(e);
+                }}
+                onInput={autoResizeTextarea}
                 placeholder="角色性格"
                 rows={3}
               />
@@ -425,7 +559,11 @@ const CharacterCard = () => {
               <label>场景</label>
               <textarea
                 value={editForm.scenario}
-                onChange={(e) => handleFormChange('scenario', e.target.value)}
+                onChange={(e) => {
+                  handleFormChange('scenario', e.target.value);
+                  autoResizeTextarea(e);
+                }}
+                onInput={autoResizeTextarea}
                 placeholder="场景设定"
                 rows={3}
               />
@@ -435,7 +573,11 @@ const CharacterCard = () => {
               <label>开场白</label>
               <textarea
                 value={editForm.first_mes}
-                onChange={(e) => handleFormChange('first_mes', e.target.value)}
+                onChange={(e) => {
+                  handleFormChange('first_mes', e.target.value);
+                  autoResizeTextarea(e);
+                }}
+                onInput={autoResizeTextarea}
                 placeholder="第一条消息"
                 rows={4}
               />
@@ -445,7 +587,11 @@ const CharacterCard = () => {
               <label>对话示例</label>
               <textarea
                 value={editForm.mes_example}
-                onChange={(e) => handleFormChange('mes_example', e.target.value)}
+                onChange={(e) => {
+                  handleFormChange('mes_example', e.target.value);
+                  autoResizeTextarea(e);
+                }}
+                onInput={autoResizeTextarea}
                 placeholder="对话示例"
                 rows={4}
               />
@@ -462,21 +608,57 @@ const CharacterCard = () => {
             </div>
             
             <div className="form-group">
-              <label>动态表格标签 (SillyTavern 关键字机制)</label>
+              <label>绑定世界书</label>
+              <select
+                value={editForm.worldInfoId || ''}
+                onChange={(e) => handleFormChange('worldInfoId', e.target.value || null)}
+              >
+                <option value="">不绑定</option>
+                {worldBooks.map(book => (
+                  <option key={book.id} value={book.id}>
+                    {book.name}
+                  </option>
+                ))}
+              </select>
+              <small className="form-hint">💡 选择后，该角色将自动加载绑定的世界书内容</small>
+            </div>
+            
+            <div className="form-group">
+              <label>动态表格数据 (SillyTavern 关键字机制)</label>
               <input
                 type="text"
-                value={editForm.tags?.join(', ') || ''}
+                value={Object.entries(editForm.tableDefaults || {}).map(([k, v]) => `${k}:${v}`).join(';')}
                 onChange={(e) => {
-                  // 支持多种分隔符：逗号、分号、空格
-                  const tagsList = e.target.value
-                    .split(/[,;\s]+/)
-                    .map(tag => tag.trim())
-                    .filter(tag => tag !== '');
-                  handleFormChange('tags', tagsList);
+                  // 解析格式：key1:value1;key2:value2,key3:value3
+                  // 支持分隔符：分号、逗号
+                  const entries = e.target.value
+                    .split(/[;,]/)
+                    .map(pair => pair.trim())
+                    .filter(pair => pair !== '')
+                    .map(pair => {
+                      const [key, ...valueParts] = pair.split(':');
+                      const value = valueParts.join(':').trim(); // 支持值中包含冒号
+                      return { key: key.trim(), value };
+                    })
+                    .filter(({ key, value }) => key && value !== undefined);
+                  
+                  // 构建 tableDefaults 对象
+                  const tableDefaults = {};
+                  const tableHeaders = [];
+                  
+                  entries.forEach(({ key, value }) => {
+                    tableHeaders.push(key);
+                    // 尝试转换为数字
+                    const numValue = Number(value);
+                    tableDefaults[key] = isNaN(numValue) ? value : numValue;
+                  });
+                  
+                  handleFormChange('tableHeaders', tableHeaders);
+                  handleFormChange('tableDefaults', tableDefaults);
                 }}
-                placeholder="力量:80, 敏捷:65, 智力:90, HP:100"
+                placeholder="力量:80;敏捷:65;智力:90;HP:100"
               />
-              <small className="form-hint">每个标签是一个键值对，用逗号/分号/空格分隔。双击右侧表格中的标签可编辑。</small>
+              <small className="form-hint">格式：key:value，用分号或逗号分隔。例如：力量:80;敏捷:65,HP:100</small>
             </div>
           </div>
         </div>
@@ -488,7 +670,7 @@ const CharacterCard = () => {
           <div className="character-list">
             {currentPageCharacters.length === 0 ? (
               <div className="empty-message">
-                {filterTag ? '没有符合筛选的角色' : '暂无角色，请导入或创建'}
+                {filterTags.length > 0 ? '没有符合筛选的角色' : '暂无角色，请导入或创建'}
               </div>
             ) : (
               currentPageCharacters.map(char => (

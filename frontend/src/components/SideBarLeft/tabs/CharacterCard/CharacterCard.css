@@ -69,6 +69,9 @@
   cursor: pointer;
   font-size: 10px;
   transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .tag-btn:hover {
@@ -76,10 +79,34 @@
   color: var(--color-accent);
 }
 
-.tag-btn.active {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+/* 包含模式（第一次点击）- 绿色 */
+.tag-btn.tag-include {
+  background: #10b981;
+  border-color: #10b981;
   color: white;
+}
+
+.tag-btn.tag-include:hover {
+  background: #059669;
+  border-color: #059669;
+}
+
+/* 排除模式（第二次点击）- 红色 */
+.tag-btn.tag-exclude {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: white;
+}
+
+.tag-btn.tag-exclude:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+/* 排除前缀符号 */
+.tag-prefix {
+  font-weight: bold;
+  font-size: 12px;
 }
 
 /* 错误和加载提示 */
@@ -270,47 +297,116 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px;
+  position: relative; /* 为悬浮工具栏提供定位上下文 */
 }
 
-.edit-header {
+/* 悬浮工具栏 */
+.floating-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  margin-bottom: 8px;
+}
+
+/* 工具栏内容（默认隐藏） */
+.toolbar-content {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px;
+  padding: 6px 10px;
   background: var(--color-bg-tertiary);
-  border-radius: 4px;
+  border-radius: 6px;
   border: 1px solid var(--color-border-light);
-  flex-wrap: wrap; /* 允许换行 */
-  gap: 6px; /* 添加间距 */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+  
+  /* 默认状态：收缩 */
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: scale(0.8);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 悬停时展开 */
+.floating-toolbar:hover .toolbar-content {
+  max-height: 60px;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0; /* 允许收缩 */
 }
 
 .edit-title {
   font-size: 12px;
   font-weight: 600;
   color: var(--color-text-primary);
-  flex: 1; /* 占据剩余空间 */
-  min-width: 120px; /* 最小宽度，防止过度压缩 */
-  white-space: nowrap; /* 不换行 */
-  overflow: hidden; /* 超出隐藏 */
-  text-overflow: ellipsis; /* 显示省略号 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.edit-actions {
+/* 小球指示器 */
+.toolbar-indicator {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  background: var(--color-accent);
+  border-radius: 50%;
   display: flex;
-  gap: 6px;
   align-items: center;
-  flex-wrap: wrap; /* 按钮也可以换行 */
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: translateY(-50%) scale(1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+  50% {
+    transform: translateY(-50%) scale(1.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+}
+
+.floating-toolbar:hover .toolbar-indicator {
+  opacity: 0;
+  transform: translateY(-50%) scale(0);
+}
+
+.indicator-icon {
+  font-size: 18px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+.toolbar-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
 }
 
 .export-format-selector {
-  padding: 4px 8px;
+  padding: 3px 6px;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: 4px;
   color: var(--color-text-primary);
   font-size: 11px;
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: all 0.15s ease;
 }
 
 .export-format-selector:hover {
@@ -322,55 +418,66 @@
   border-color: var(--color-accent);
 }
 
-.edit-btn {
-  padding: 4px 10px;
+.toolbar-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 1px solid var(--color-border);
   border-radius: 4px;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 500;
   transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-primary);
 }
 
-.edit-btn.save {
+.toolbar-btn:hover {
+  transform: scale(1.1);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.toolbar-btn.save {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: white;
 }
 
-.edit-btn.save:hover {
+.toolbar-btn.save:hover {
   background: var(--color-accent-dark);
   border-color: var(--color-accent-dark);
 }
 
-.edit-btn.export {
+.toolbar-btn.export {
   background: #10b981;
   border-color: #10b981;
   color: white;
 }
 
-.edit-btn.export:hover {
+.toolbar-btn.export:hover {
   background: #059669;
   border-color: #059669;
 }
 
-.edit-btn.delete {
+.toolbar-btn.delete {
   background: #ef4444;
   border-color: #ef4444;
   color: white;
 }
 
-.edit-btn.delete:hover {
+.toolbar-btn.delete:hover {
   background: #dc2626;
   border-color: #dc2626;
 }
 
-.edit-btn.cancel {
+.toolbar-btn.cancel {
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
 }
 
-.edit-btn.cancel:hover {
+.toolbar-btn.cancel:hover {
   background: var(--color-error);
   border-color: var(--color-error);
   color: white;
@@ -415,6 +522,9 @@
 .form-group textarea {
   resize: vertical;
   min-height: 60px;
+  max-height: 300px;  /* 设置最大高度 */
+  overflow-y: auto;
+  transition: height 0.2s ease;  /* 平滑过渡 */
 }
 
 .form-hint {

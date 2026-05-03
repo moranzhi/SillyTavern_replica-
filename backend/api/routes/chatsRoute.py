@@ -43,7 +43,7 @@ async def list_role_chats(role_name: str):
 	except Exception as e:
 		raise HTTPException(status_code=500, detail=str(e))
 
-
+ 
 @router.post("/{role_name}", status_code=status.HTTP_201_CREATED)
 async def create_chat(role_name: str, chat_data: dict):
 	"""创建新聊天"""

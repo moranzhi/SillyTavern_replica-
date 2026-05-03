@@ -27,6 +27,7 @@ const useApiConfigStore = create(
         set({ loading: true, error: null });
         try {
           const response = await fetch('/api/api-config/profiles');
+          
           if (!response.ok) {
             throw new Error('Failed to fetch profiles');
           }
@@ -47,7 +48,11 @@ const useApiConfigStore = create(
             throw new Error('Failed to fetch profile');
           }
           const data = await response.json();
-          set({ currentProfile: data, loading: false });
+          set({ 
+            currentProfile: data,
+            currentProfileId: profileId, // ✅ 保存当前配置 ID
+            loading: false 
+          });
           return data;
         } catch (err) {
           set({ error: err.message, loading: false });
@@ -193,8 +198,27 @@ const useApiConfigStore = create(
     {
       name: 'ApiConfigStore',
       partialize: (state) => ({
-        activeMap: state.activeMap
-      })
+        activeMap: state.activeMap,
+        // ✅ 持久化当前选中的配置文件 ID
+        currentProfileId: state.currentProfile?.id || null
+      }),
+      // ✅ 恢复时自动加载对应的配置详情
+      onRehydrateStorage: () => (state, error) => {
+        if (error) {
+          console.error('[ApiConfigStore] 恢复状态失败:', error);
+          return;
+        }
+        
+        if (state?.currentProfileId) {
+          console.log(`[ApiConfigStore] 🔄 恢复上次选中的配置: ${state.currentProfileId}`);
+          // 异步加载配置详情
+          setTimeout(() => {
+            useApiConfigStore.getState().fetchProfile(state.currentProfileId).catch(err => {
+              console.error('[ApiConfigStore] 加载配置详情失败:', err);
+            });
+          }, 0);
+        }
+      }
     }
   )
 );

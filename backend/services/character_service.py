@@ -177,8 +177,8 @@ class CharacterService:
         更新角色卡
         
         Args:
-            name: 角色名
-            updates: 更新的字段
+            name: 角色名（旧名称，用于定位文件夹）
+            updates: 更新的字段（可以包含 name 字段来重命名）
         
         Returns:
             更新后的 CharacterCard 对象
@@ -192,6 +192,29 @@ class CharacterService:
         # 读取现有数据
         with open(char_file, 'r', encoding='utf-8') as f:
             existing_data = json.load(f)
+        
+        # 检查是否需要重命名
+        new_name = updates.get('name')
+        needs_rename = new_name and new_name != name
+        
+        if needs_rename:
+            # 验证新名称是否合法
+            if not new_name or new_name.strip() == '':
+                raise ValueError("角色名不能为空")
+            
+            # 检查新名称是否已存在
+            new_folder = self.characters_dir / new_name
+            if new_folder.exists():
+                raise FileExistsError(f"角色 '{new_name}' 已存在")
+            
+            # 重命名文件夹
+            try:
+                import shutil
+                shutil.move(str(char_folder), str(new_folder))
+                char_folder = new_folder
+                char_file = char_folder / "character.json"
+            except Exception as e:
+                raise RuntimeError(f"重命名文件夹失败: {str(e)}")
         
         # 合并更新
         existing_data.update(updates)

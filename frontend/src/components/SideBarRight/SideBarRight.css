@@ -53,6 +53,26 @@
   width: 100%;
   height: 100%;
   position: relative;
+  padding: 0; /* ✅ 移除padding，滚动条作为间隔 */
+}
+
+/* ✅ 美化滚动条 - 符合主题 */
+.sidebar-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sidebar-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-content::-webkit-scrollbar-thumb {
+  background: var(--color-scrollbar);
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.sidebar-content::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-hover);
 }
 
 .panel-section {
@@ -73,7 +93,6 @@
 
 .tab-content {
   overflow-y: auto;
-  padding: var(--spacing-lg);
 }
 
 /* 分割线样式 */
@@ -121,7 +140,6 @@
 .split-top,
 .split-bottom {
   overflow-y: auto;
-  padding: var(--spacing-lg);
 }
 
 /* 未选择分页提示 */

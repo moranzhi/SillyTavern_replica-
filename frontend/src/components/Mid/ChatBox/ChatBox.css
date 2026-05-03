@@ -12,7 +12,6 @@
   flex: 1;
   overflow-y: auto;
   padding: var(--spacing-lg);
-  padding-bottom: 180px; /* 为固定的输入框留出空间 */
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
@@ -330,27 +329,70 @@
   position: absolute;
   bottom: calc(100% + var(--spacing-sm));
   left: 0;
-  background: #ffffff;
-  border: 1px solid rgba(102, 126, 234, 0.2);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-  padding: var(--spacing-md);
-  min-width: 200px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  padding: var(--spacing-sm);
+  min-width: 220px;
   z-index: 100;
+  backdrop-filter: blur(10px);
 }
 
+/* 选项组标题 */
+.option-group-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  margin-bottom: var(--spacing-xs);
+}
+
+/* 渲染模式按钮 */
+.render-mode-btn {
+  width: 100%;
+  padding: var(--spacing-sm) var(--spacing-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-sm);
+}
+
+.render-mode-btn:hover {
+  background-color: rgba(102, 126, 234, 0.08);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.render-mode-btn:active {
+  transform: scale(0.98);
+}
+
+/* 复选框选项 - 简化样式 */
 .option-checkbox {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
   cursor: pointer;
-  border-radius: var(--radius-sm);
-  transition: background-color 0.15s ease;
+  border-radius: var(--radius-md);
+  transition: all 0.15s ease;
+  margin-bottom: var(--spacing-xs);
 }
 
 .option-checkbox:hover {
-  background-color: rgba(102, 126, 234, 0.05);
+  background-color: rgba(102, 126, 234, 0.06);
 }
 
 .option-checkbox input[type="checkbox"] {
@@ -358,13 +400,17 @@
 }
 
 .checkmark {
-  width: 18px;
-  height: 18px;
-  border: 2px solid rgba(102, 126, 234, 0.3);
-  border-radius: 4px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-border);
+  border-radius: 3px;
   position: relative;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   flex-shrink: 0;
+}
+
+.option-checkbox:hover .checkmark {
+  border-color: var(--color-accent);
 }
 
 .option-checkbox input:checked + .checkmark {
@@ -375,8 +421,8 @@
 .option-checkbox input:checked + .checkmark::after {
   content: '';
   position: absolute;
-  left: 5px;
-  top: 2px;
+  left: 4px;
+  top: 1px;
   width: 4px;
   height: 8px;
   border: solid white;
@@ -388,17 +434,18 @@
   font-size: 0.85rem;
   color: var(--color-text-primary);
   user-select: none;
+  flex: 1;
 }
 
+/* 分隔线 */
 .option-divider {
   height: 1px;
-  background: linear-gradient(to right, 
-    transparent,
-    rgba(102, 126, 234, 0.15),
-    transparent);
+  background-color: var(--color-border);
   margin: var(--spacing-sm) 0;
+  opacity: 0.5;
 }
 
+/* 切换聊天按钮 */
 .switch-chat-btn {
   width: 100%;
   padding: var(--spacing-sm) var(--spacing-md);
@@ -409,7 +456,7 @@
   cursor: pointer;
   font-size: 0.85rem;
   font-weight: 500;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   box-shadow: 0 2px 4px rgba(102, 126, 234, 0.2);
 }
 
@@ -417,6 +464,10 @@
   background: linear-gradient(135deg, #5568d3 0%, #6a3f8f 100%);
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+}
+
+.switch-chat-btn:active {
+  transform: translateY(0);
 }
 
 .chat-input-area {
@@ -582,6 +633,40 @@
   flex: 1;
   overflow-y: auto;
   padding: var(--spacing-lg);
+}
+
+/* 新建聊天按钮区域 */
+.chat-selector-actions {
+  margin-bottom: var(--spacing-md);
+  padding-bottom: var(--spacing-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.new-chat-btn {
+  width: 100%;
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: var(--gradient-primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+}
+
+.new-chat-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  filter: brightness(1.1);
+}
+
+.new-chat-btn:active {
+  transform: translateY(0);
 }
 
 .chat-list {

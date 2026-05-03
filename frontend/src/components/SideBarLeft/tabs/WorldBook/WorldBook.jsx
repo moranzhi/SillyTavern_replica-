@@ -68,9 +68,33 @@ const WorldBook = () => {
   const [showWorldBookDropdown, setShowWorldBookDropdown] = useState(false);
   const [activeTriggerStrategy, setActiveTriggerStrategy] = useState('constant');
   
+  // ✅ 性能优化：使用本地状态暂存编辑内容，避免频繁API调用
+  const [localEntry, setLocalEntry] = useState(null);
+  const saveTimeoutRef = React.useRef(null);
+  const [isSaving, setIsSaving] = useState(false); // ✅ 保存状态指示
+  
   // 分页状态
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20); // 默认每页20条
+  
+  // ✅ 排序状态
+  const [sortBy, setSortBy] = useState('order'); // 'name' | 'name_desc' | 'order'
+  const [activeFirst, setActiveFirst] = useState(false); // 激活条目优先
+  const [showSortMenu, setShowSortMenu] = useState(false); // 显示排序菜单
+  
+  // ✅ 点击外部关闭排序下拉菜单
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (showSortMenu && !event.target.closest('.sort-settings-container')) {
+        setShowSortMenu(false);
+      }
+    };
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showSortMenu]);
   
   // 获取当前激活的分页
   const { activeTab } = useSideBarLeftStore();
@@ -246,6 +270,23 @@ const WorldBook = () => {
     setShowEditPanel(true);
   };
 
+  // ✅ 处理条目快速更新（位置和启用状态）
+  const handleEntryUpdate = async (field, value) => {
+    if (!currentEntry || !currentWorldBook) return;
+    
+    const updatedEntry = { ...currentEntry, [field]: value };
+    
+    try {
+      await updateWorldBookEntry(currentWorldBook.name, currentEntry.uid, updatedEntry);
+      setCurrentEntry(updatedEntry);
+      // 更新成功后刷新当前页
+      await fetchWorldBookEntries(currentWorldBook.name, currentPage, pageSize);
+      console.log(`[WorldBook] ✅ 快速更新 ${field} 成功`);
+    } catch (err) {
+      console.error(`[WorldBook] ❌ 快速更新 ${field} 失败:`, err);
+    }
+  };
+
   // 处理页码变化
   const handlePageChange = async (newPage) => {
     if (!currentWorldBook) return;
@@ -269,22 +310,41 @@ const WorldBook = () => {
     }
   };
 
-  const handleEntryUpdate = async (field, value) => {
-    if (!currentEntry || !currentWorldBook) return;
-
-    const updatedEntry = {...currentEntry, [field]: value};
-    try {
-      await updateWorldBookEntry(currentWorldBook.name, currentEntry.uid, updatedEntry);
-      setCurrentEntry(updatedEntry);
-      // 更新成功后刷新当前页
-      await fetchWorldBookEntries(currentWorldBook.name, currentPage, pageSize);
-    } catch (err) {
-      console.error('更新条目失败:', err);
+  // ✅ 性能优化：防抖保存，500ms后自动保存
+  const debouncedSave = React.useCallback((updatedEntry) => {
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
     }
+    
+    setIsSaving(true); // ✅ 显示保存中状态
+    
+    saveTimeoutRef.current = setTimeout(async () => {
+      if (!currentWorldBook || !updatedEntry) return;
+      
+      try {
+        await updateWorldBookEntry(currentWorldBook.name, updatedEntry.uid, updatedEntry);
+        setCurrentEntry(updatedEntry);
+        // 更新成功后刷新当前页
+        await fetchWorldBookEntries(currentWorldBook.name, currentPage, pageSize);
+        console.log('[WorldBook] ✅ 自动保存成功');
+      } catch (err) {
+        console.error('[WorldBook] ❌ 自动保存失败:', err);
+      } finally {
+        setIsSaving(false); // ✅ 隐藏保存中状态
+      }
+    }, 500); // 500ms 防抖
+  }, [currentWorldBook, currentPage, pageSize, updateWorldBookEntry, fetchWorldBookEntries]);
+
+  const handleLocalEntryChange = (field, value) => {
+    if (!localEntry) return;
+    
+    const updatedEntry = { ...localEntry, [field]: value };
+    setLocalEntry(updatedEntry);
+    debouncedSave(updatedEntry); // ✅ 防抖保存
   };
 
   const handleTriggerStrategyChange = async (strategy) => {
-    if (!currentEntry || !currentWorldBook) return;
+    if (!localEntry || !currentWorldBook) return;
 
     setActiveTriggerStrategy(strategy);
 
@@ -317,34 +377,30 @@ const WorldBook = () => {
     }
 
     const updatedTriggerConfig = {
-      ...currentEntry.trigger_config,
+      ...localEntry.trigger_config,
       triggers: updatedTriggers
     };
 
-    try {
-      await updateWorldBookEntry(currentWorldBook.name, currentEntry.uid, {
-        ...currentEntry,
-        trigger_config: updatedTriggerConfig
-      });
-      setCurrentEntry({
-        ...currentEntry,
-        trigger_config: updatedTriggerConfig
-      });
-    } catch (err) {
-      console.error('更新触发策略失败:', err);
-    }
+    const updatedEntry = {
+      ...localEntry,
+      trigger_config: updatedTriggerConfig
+    };
+    
+    setLocalEntry(updatedEntry);
+    debouncedSave(updatedEntry); // ✅ 防抖保存
   };
 
   const handleDeleteEntry = async () => {
-    if (!currentEntry || !currentWorldBook) return;
+    if (!localEntry || !currentWorldBook) return;
 
     if (!window.confirm('确定要删除此条目吗？')) {
       return;
     }
 
     try {
-      await deleteWorldBookEntry(currentWorldBook.name, currentEntry.uid);
+      await deleteWorldBookEntry(currentWorldBook.name, localEntry.uid);
       setShowEditPanel(false);
+      setLocalEntry(null); // ✅ 清空本地状态
       setCurrentEntry(null);
       // 删除成功后刷新当前页
       await fetchWorldBookEntries(currentWorldBook.name, currentPage, pageSize);
@@ -493,6 +549,51 @@ const WorldBook = () => {
     return positions[position] || positions[0];
   };
 
+  // ✅ 排序函数
+  const getSortedEntries = () => {
+    if (!currentEntries || currentEntries.length === 0) return [];
+    
+    let sorted = [...currentEntries];
+    
+    // 1. 先应用激活条目优先（独立于其他排序）
+    if (activeFirst) {
+      sorted.sort((a, b) => {
+        const aActive = !a.disable;
+        const bActive = !b.disable;
+        if (aActive && !bActive) return -1;
+        if (!aActive && bActive) return 1;
+        return 0;
+      });
+    }
+    
+    // 2. 再应用主排序规则
+    switch (sortBy) {
+      case 'name':
+        // 文件名顺序（按comment或key）
+        sorted.sort((a, b) => {
+          const nameA = (a.comment || a.key?.join(',') || '').toLowerCase();
+          const nameB = (b.comment || b.key?.join(',') || '').toLowerCase();
+          return nameA.localeCompare(nameB, 'zh-CN');
+        });
+        break;
+      case 'name_desc':
+        // 文件名逆序
+        sorted.sort((a, b) => {
+          const nameA = (a.comment || a.key?.join(',') || '').toLowerCase();
+          const nameB = (b.comment || b.key?.join(',') || '').toLowerCase();
+          return nameB.localeCompare(nameA, 'zh-CN');
+        });
+        break;
+      case 'order':
+      default:
+        // 插入顺序（按order字段）
+        sorted.sort((a, b) => (a.order || 0) - (b.order || 0));
+        break;
+    }
+    
+    return sorted;
+  };
+
   return (
       <div className="worldbook-content">
         {/* 全局世界书区域 */}
@@ -542,6 +643,68 @@ const WorldBook = () => {
                   <button className="action-btn" onClick={handleExportWorldBook}>
                     📤 导出
                   </button>
+              )}
+              
+              {/* ✅ 排序设置按钮 - 仿照预设的操作下拉菜单 */}
+              {currentWorldBook && (
+                <div className="sort-settings-container" style={{position: 'relative', marginLeft: 'auto'}}>
+                  <button 
+                    className="sort-toggle-btn" 
+                    onClick={() => setShowSortMenu(!showSortMenu)}
+                    title="排序设置"
+                  >
+                    🔀
+                  </button>
+                  
+                  {/* 排序下拉菜单 */}
+                  {showSortMenu && (
+                    <div className="sort-dropdown-menu">
+                      <div className="sort-section">
+                        <div className="sort-label">主排序</div>
+                        <button
+                          className={`sort-option ${sortBy === 'order' ? 'active' : ''}`}
+                          onClick={() => {
+                            setSortBy('order');
+                            setShowSortMenu(false);
+                          }}
+                        >
+                          📋 插入顺序
+                        </button>
+                        <button
+                          className={`sort-option ${sortBy === 'name' ? 'active' : ''}`}
+                          onClick={() => {
+                            setSortBy('name');
+                            setShowSortMenu(false);
+                          }}
+                        >
+                          🔤 名称升序
+                        </button>
+                        <button
+                          className={`sort-option ${sortBy === 'name_desc' ? 'active' : ''}`}
+                          onClick={() => {
+                            setSortBy('name_desc');
+                            setShowSortMenu(false);
+                          }}
+                        >
+                          🔤 名称降序
+                        </button>
+                      </div>
+                      
+                      <div className="sort-divider"></div>
+                      
+                      <div className="sort-section">
+                        <label className="sort-checkbox-label">
+                          <input
+                            type="checkbox"
+                            checked={activeFirst}
+                            onChange={(e) => setActiveFirst(e.target.checked)}
+                          />
+                          <span>🟢 激活条目优先</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
@@ -598,8 +761,8 @@ const WorldBook = () => {
                 <div className="error">{error}</div>
             ) : currentWorldBook ? (
                 <div className="entries-container">
-                  {currentEntries.length > 0 ? (
-                      currentEntries.map(entry => {
+                  {getSortedEntries().length > 0 ? (
+                      getSortedEntries().map(entry => {
                         // 计算 token 数(估算)
                         const tokenCount = Math.ceil((entry.content?.length || 0) / 4);
                         
@@ -610,41 +773,25 @@ const WorldBook = () => {
                         return (
                           <div
                               key={entry.uid}
-                              className={`entry-item-compact ${currentEntry?.uid === entry.uid ? 'active' : ''}`}
+                              className={`entry-item-compact ${currentEntry?.uid === entry.uid ? 'active' : ''} ${isDisabled ? 'disabled' : ''}`}
                               onClick={() => handleEntryClick(entry)}
                           >
-                            {/* 第一行：条目名称 + Token数 + 开关 */}
-                            <div className="entry-row-top">
+                            {/* 单行布局：名称 + Token数 + 位置下拉框 + 状态指示器 */}
+                            <div className="entry-row-single">
                               <span className="entry-name-compact">
                                 {entry.comment || entry.key?.join(', ') || `条目 #${entry.uid.substring(0, 8)}`}
                               </span>
                               
-                              <span className="entry-tokens">
-                                {tokenCount} tokens
+                              {/* Token数量（仅数字） */}
+                              <span className="entry-tokens-inline">
+                                {tokenCount}
                               </span>
                               
-                              {/* 启用开关 */}
-                              <label 
-                                className="toggle-switch"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isEnabled}
-                                  onChange={(e) => {
-                                    e.stopPropagation();
-                                    handleEntryUpdate('disable', !e.target.checked);
-                                  }}
-                                />
-                                <span className="toggle-slider"></span>
-                              </label>
-                            </div>
-                            
-                            {/* 第二行：插入位置下拉框 */}
-                            <div className="entry-row-bottom" onClick={(e) => e.stopPropagation()}>
+                              {/* 插入位置下拉框 */}
                               <select
-                                className="position-select"
+                                className="position-select-inline"
                                 value={entry.position || 0}
+                                onClick={(e) => e.stopPropagation()}
                                 onChange={(e) => {
                                   e.stopPropagation();
                                   handleEntryUpdate('position', parseInt(e.target.value));
@@ -659,6 +806,16 @@ const WorldBook = () => {
                                   );
                                 })}
                               </select>
+                              
+                              {/* 启用状态指示器 - 小圆点 */}
+                              <div 
+                                className={`status-dot ${isEnabled ? 'enabled' : 'disabled'}`}
+                                title={isEnabled ? '已启用' : '已禁用'}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEntryUpdate('disable', !isEnabled);
+                                }}
+                              />
                             </div>
                           </div>
                         );
@@ -717,11 +874,11 @@ const WorldBook = () => {
              onClick={() => setShowEditPanel(false)}/>
 
         {/* 编辑面板 */}
-        {showEditPanel && currentEntry && (
+        {showEditPanel && localEntry && (
             <div className={`edit-panel ${showEditPanel ? 'open' : ''}`}>
               {/* 头部 */}
               <div className="edit-panel-header">
-                <h2>编辑条目 - UID: {currentEntry.uid}</h2>
+                <h2>编辑条目 - UID: {localEntry.uid} {isSaving && <span className="saving-indicator">💾 保存中...</span>}</h2>
                 <button className="close-btn" onClick={() => setShowEditPanel(false)}>
                   ✕
                 </button>
@@ -736,8 +893,8 @@ const WorldBook = () => {
                     <input
                         type="text"
                         className="form-input"
-                        value={currentEntry.comment || ''}
-                        onChange={(e) => handleEntryUpdate('comment', e.target.value)}
+                        value={localEntry.comment || ''}
+                        onChange={(e) => handleLocalEntryChange('comment', e.target.value)}
                         placeholder="可选的备注名称"
                     />
                   </div>
@@ -746,8 +903,8 @@ const WorldBook = () => {
                     <label className="form-label">插入位置</label>
                     <select
                         className="form-input"
-                        value={currentEntry.position || 0}
-                        onChange={(e) => handleEntryUpdate('position', parseInt(e.target.value))}
+                        value={localEntry.position || 0}
+                        onChange={(e) => handleLocalEntryChange('position', parseInt(e.target.value))}
                     >
                       {[0, 1, 2, 3, 4, 5].map(pos => {
                         const info = getPositionInfo(pos);
@@ -765,8 +922,8 @@ const WorldBook = () => {
                     <input
                         type="number"
                         className="form-input"
-                        value={currentEntry.order || 100}
-                        onChange={(e) => handleEntryUpdate('order', parseInt(e.target.value))}
+                        value={localEntry.order || 100}
+                        onChange={(e) => handleLocalEntryChange('order', parseInt(e.target.value))}
                     />
                   </div>
 
@@ -775,8 +932,8 @@ const WorldBook = () => {
                     <input
                         type="number"
                         className="form-input"
-                        value={currentEntry.depth || 4}
-                        onChange={(e) => handleEntryUpdate('depth', parseInt(e.target.value))}
+                        value={localEntry.depth || 4}
+                        onChange={(e) => handleLocalEntryChange('depth', parseInt(e.target.value))}
                     />
                   </div>
                 </div>
@@ -786,8 +943,8 @@ const WorldBook = () => {
                   <label className="form-label">条目内容</label>
                   <textarea
                       className="form-input content-textarea"
-                      value={currentEntry.content || ''}
-                      onChange={(e) => handleEntryUpdate('content', e.target.value)}
+                      value={localEntry.content || ''}
+                      onChange={(e) => handleLocalEntryChange('content', e.target.value)}
                       placeholder="在此输入世界书条目的内容..."
                   />
                 </div>
@@ -818,22 +975,22 @@ const WorldBook = () => {
                               <input
                                   type="text"
                                   className="form-input"
-                                  value={currentEntry.trigger_config?.triggers?.keyword?.[1]?.key?.join(', ') || ''}
+                                  value={localEntry.trigger_config?.triggers?.keyword?.[1]?.key?.join(', ') || ''}
                                   onChange={(e) => {
                                     const updatedTriggerConfig = {
-                                      ...currentEntry.trigger_config,
+                                      ...localEntry.trigger_config,
                                       triggers: {
-                                        ...currentEntry.trigger_config?.triggers,
+                                        ...localEntry.trigger_config?.triggers,
                                         keyword: [
                                           true,
                                           {
-                                            ...currentEntry.trigger_config?.triggers?.keyword?.[1],
+                                            ...localEntry.trigger_config?.triggers?.keyword?.[1],
                                             key: e.target.value.split(',').map(k => k.trim()).filter(k => k)
                                           }
                                         ]
                                       }
                                     };
-                                    handleEntryUpdate('trigger_config', updatedTriggerConfig);
+                                    handleLocalEntryChange('trigger_config', updatedTriggerConfig);
                                   }}
                                     placeholder="例如：魔法, 火焰, 冰霜"
                                     />
@@ -844,22 +1001,22 @@ const WorldBook = () => {
                                     <input
                                     type="text"
                                     className="form-input"
-                                    value={currentEntry.trigger_config?.triggers?.keyword?.[1]?.keysecondary?.join(', ') || ''}
+                                    value={localEntry.trigger_config?.triggers?.keyword?.[1]?.keysecondary?.join(', ') || ''}
                                   onChange={(e) => {
                                     const updatedTriggerConfig = {
-                                      ...currentEntry.trigger_config,
+                                      ...localEntry.trigger_config,
                                       triggers: {
-                                        ...currentEntry.trigger_config?.triggers,
+                                        ...localEntry.trigger_config?.triggers,
                                         keyword: [
                                           true,
                                           {
-                                            ...currentEntry.trigger_config?.triggers?.keyword?.[1],
+                                            ...localEntry.trigger_config?.triggers?.keyword?.[1],
                                             keysecondary: e.target.value.split(',').map(k => k.trim()).filter(k => k)
                                           }
                                         ]
                                       }
                                     };
-                                    handleEntryUpdate('trigger_config', updatedTriggerConfig);
+                                    handleLocalEntryChange('trigger_config', updatedTriggerConfig);
                                   }}
                                     placeholder="可选的过滤关键词"
                                     />
@@ -869,22 +1026,22 @@ const WorldBook = () => {
                                     <label className="form-label">
                                     <input
                                     type="checkbox"
-                                    checked={currentEntry.trigger_config?.triggers?.keyword?.[1]?.selective || false}
+                                    checked={localEntry.trigger_config?.triggers?.keyword?.[1]?.selective || false}
                                   onChange={(e) => {
                                     const updatedTriggerConfig = {
-                                      ...currentEntry.trigger_config,
+                                      ...localEntry.trigger_config,
                                       triggers: {
-                                        ...currentEntry.trigger_config?.triggers,
+                                        ...localEntry.trigger_config?.triggers,
                                         keyword: [
                                           true,
                                           {
-                                            ...currentEntry.trigger_config?.triggers?.keyword?.[1],
+                                            ...localEntry.trigger_config?.triggers?.keyword?.[1],
                                             selective: e.target.checked
                                           }
                                         ]
                                       }
                                     };
-                                    handleEntryUpdate('trigger_config', updatedTriggerConfig);
+                                    handleLocalEntryChange('trigger_config', updatedTriggerConfig);
                                   }}
                               />
                               选择性匹配
@@ -893,22 +1050,22 @@ const WorldBook = () => {
                             <label className="form-label">
                               <input
                                   type="checkbox"
-                                  checked={currentEntry.trigger_config?.triggers?.keyword?.[1]?.matchWholeWords || false}
+                                  checked={localEntry.trigger_config?.triggers?.keyword?.[1]?.matchWholeWords || false}
                                   onChange={(e) => {
                                     const updatedTriggerConfig = {
-                                      ...currentEntry.trigger_config,
+                                      ...localEntry.trigger_config,
                                       triggers: {
-                                        ...currentEntry.trigger_config?.triggers,
+                                        ...localEntry.trigger_config?.triggers,
                                         keyword: [
                                           true,
                                           {
-                                            ...currentEntry.trigger_config?.triggers?.keyword?.[1],
+                                            ...localEntry.trigger_config?.triggers?.keyword?.[1],
                                             matchWholeWords: e.target.checked
                                           }
                                         ]
                                       }
                                     };
-                                    handleEntryUpdate('trigger_config', updatedTriggerConfig);
+                                    handleLocalEntryChange('trigger_config', updatedTriggerConfig);
                                   }}
                               />
                               全词匹配
@@ -917,22 +1074,22 @@ const WorldBook = () => {
                             <label className="form-label">
                               <input
                                   type="checkbox"
-                                  checked={currentEntry.trigger_config?.triggers?.keyword?.[1]?.caseSensitive || false}
+                                  checked={localEntry.trigger_config?.triggers?.keyword?.[1]?.caseSensitive || false}
                                   onChange={(e) => {
                                     const updatedTriggerConfig = {
-                                      ...currentEntry.trigger_config,
+                                      ...localEntry.trigger_config,
                                       triggers: {
-                                        ...currentEntry.trigger_config?.triggers,
+                                        ...localEntry.trigger_config?.triggers,
                                         keyword: [
                                           true,
                                           {
-                                            ...currentEntry.trigger_config?.triggers?.keyword?.[1],
+                                            ...localEntry.trigger_config?.triggers?.keyword?.[1],
                                             caseSensitive: e.target.checked
                                           }
                                         ]
                                       }
                                     };
-                                    handleEntryUpdate('trigger_config', updatedTriggerConfig);
+                                    handleLocalEntryChange('trigger_config', updatedTriggerConfig);
                                   }}
                               />
                               区分大小写

@@ -3,6 +3,8 @@ import { create } from 'zustand';
 import { subscribeWithSelector, persist } from 'zustand/middleware';
 import useApiConfigStore from '../SideBarLeft/ApiConfigSlice';
 import usePresetStore from '../SideBarLeft/PresetSlice';
+import useCharacterStore from '../SideBarLeft/CharacterSlice'; // 引入角色卡 Store
+import useWorldBookStore from '../SideBarLeft/WorldBookSlice'; // 引入世界书 Store
 
 const useChatBoxStore = create(
   subscribeWithSelector(
@@ -39,8 +41,8 @@ const useChatBoxStore = create(
           dynamicTable: false,   // 动态表格
           streamOutput: false,   // 流式输出
           imageWorkflow: false,  // 生图工作流
-          htmlRender: false,     // HTML渲染
-          markdownRender: true,  // Markdown渲染（默认开启）
+          renderMode: 'markdown', // 渲染模式: 'none' | 'html' | 'markdown'
+          autoDiceRoll: false,   // 自动掷骰子替换（默认关闭）
         },
 
         // 设置消息列表
@@ -80,10 +82,31 @@ const useChatBoxStore = create(
             dynamicTable: false,
             streamOutput: false,
             imageWorkflow: false,
-            htmlRender: false,
-            markdownRender: true
+            renderMode: 'markdown',
+            autoDiceRoll: false
           }
         }),
+
+        // 切换渲染模式 (none -> html -> markdown -> none)
+        cycleRenderMode: () => set((state) => {
+          const modes = ['none', 'html', 'markdown'];
+          const currentIndex = modes.indexOf(state.options.renderMode);
+          const nextIndex = (currentIndex + 1) % modes.length;
+          return {
+            options: {
+              ...state.options,
+              renderMode: modes[nextIndex]
+            }
+          };
+        }),
+
+        // 设置渲染模式
+        setRenderMode: (mode) => set((state) => ({
+          options: {
+            ...state.options,
+            renderMode: mode
+          }
+        })),
 
         // 同时设置角色和聊天
         setChatBoxRoleAndChat: (role, chat) => {
@@ -107,6 +130,17 @@ const useChatBoxStore = create(
         // 发送消息
         sendMessage: async (content) => {
           const { messages, userName, characterName, currentRole, currentChat, options, wsConnection } = get();
+
+          // ✅ 如果启用了自动掷骰子，处理内容
+          let processedContent = content;
+          if (options.autoDiceRoll) {
+            const result = get().processDiceRoll(content);
+            processedContent = result.content;
+            
+            if (result.hasDiceCommand) {
+              console.log('[DiceRoll] 自动替换掷骰指令:', { original: content, processed: processedContent });
+            }
+          }
 
           // ✅ 如果没有 currentChat，先创建聊天文件
           let actualChat = currentChat;
@@ -147,6 +181,14 @@ const useChatBoxStore = create(
           // 获取预设配置
           const presetStore = usePresetStore.getState();
 
+          // ✅ 获取角色卡数据
+          const characterStore = useCharacterStore.getState();
+          const selectedCharacter = characterStore.selectedCharacter;
+
+          // ✅ 获取世界书数据
+          const worldBookStore = useWorldBookStore.getState();
+          const globalWorldBooks = worldBookStore.globalWorldBooks;
+
           // 关闭之前的WebSocket连接
           if (wsConnection) {
             wsConnection.close();
@@ -161,7 +203,7 @@ const useChatBoxStore = create(
             messages: [...messages, {
               id: Date.now(),
               floor: nextFloor,
-              mes: content,
+              mes: processedContent,  // 使用处理后的内容
               is_user: true,
               name: userName || 'User',
               sendDate: new Date().toISOString()
@@ -170,8 +212,10 @@ const useChatBoxStore = create(
 
           try {
             // 统一使用WebSocket处理流式和非流式输出
-            const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:23337';
-            const wsUrl = `${backendUrl.replace(/^http/, 'ws')}/api/chat/${encodeURIComponent(currentRole)}/${encodeURIComponent(actualChat)}/ws`;
+            // WebSocket 直接连接到后端，使用浏览器的 host
+            const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsHost = window.location.host.replace('23338', '23337'); // 前端 23338 -> 后端 23337
+            const wsUrl = `${wsProtocol}//${wsHost}/api/chat/${encodeURIComponent(currentRole)}/${encodeURIComponent(actualChat)}/ws`;
             const ws = new WebSocket(wsUrl);
             console.log('[WebSocket] 正在建立连接...', { url: wsUrl });
 
@@ -210,23 +254,34 @@ const useChatBoxStore = create(
 
             ws.onopen = () => {
               clearTimeout(connectionTimeout); // 清除超时定时器
-              console.log('[WebSocket] 连接已建立', { readyState: ws.readyState });
+              console.log('\n' + '='.repeat(80));
+              console.log('[WebSocket] 📡 连接已建立');
+              console.log('  - URL:', wsUrl);
+              console.log('  - Ready State:', ws.readyState);
+              console.log('='.repeat(80) + '\n');
             };
 
             ws.onclose = (event) => {
-              console.log('[WebSocket] 连接已关闭', {
-                code: event.code,
-                reason: event.reason,
-                wasClean: event.wasClean
-              });
+              console.log('\n' + '='.repeat(80));
+              console.log('[WebSocket] 🔌 连接已关闭');
+              console.log('  - Code:', event.code);
+              console.log('  - Reason:', event.reason);
+              console.log('  - Was Clean:', event.wasClean);
+              console.log('='.repeat(80) + '\n');
             };
 
             // 处理WebSocket消息
+            let chunkCount = 0;
             ws.onmessage = (event) => {
               const data = JSON.parse(event.data);
-              console.log('[WebSocket] 收到消息', { type: data.type, content: data.content });
-
+              
               if (data.type === 'chunk') {
+                chunkCount++;
+                // 每10个chunk记录一次
+                if (chunkCount % 10 === 0) {
+                  console.log(`[WebSocket] 📊 已接收 ${chunkCount} 个 chunks`);
+                }
+                
                 // 处理流式数据块
                 assistantMessage += data.content;
                 set((state) => ({
@@ -234,12 +289,68 @@ const useChatBoxStore = create(
                     msg.id === newMessageId ? { ...msg, mes: assistantMessage } : msg
                   )
                 }));
+              } else if (data.type === 'worldbook_active') {
+                console.log('[WebSocket] 📚 收到世界书激活信息:', data.entries.length, '个条目');
+                // ✅ 更新世界书激活显示
+                import('../../Store/SideBarRight/WorldBookActiveSlice').then(module => {
+                  module.default.getState().setActiveEntries(data.entries);
+                });
+              } else if (data.type === 'tasks_created') {
+                console.log('[WebSocket] 📋 收到任务ID信息:', data.tasks);
+                // ✅ 创建了新任务
+                import('../../Store/SideBarRight/TasksSlice').then(module => {
+                  const tasksStore = module.default;
+                  const newTasks = [];
+                  
+                  if (data.tasks.imageWorkflow) {
+                    newTasks.push({
+                      taskId: data.tasks.imageWorkflow,
+                      taskType: 'image_workflow',
+                      chatId: `${currentRole}/${actualChat}`
+                    });
+                  }
+                  
+                  if (data.tasks.dynamicTable) {
+                    newTasks.push({
+                      taskId: data.tasks.dynamicTable,
+                      taskType: 'dynamic_table',
+                      chatId: `${currentRole}/${actualChat}`
+                    });
+                  }
+                  
+                  if (newTasks.length > 0) {
+                    tasksStore.getState().addTasks(newTasks);
+                  }
+                });
+              } else if (data.type === 'task_status_update') {
+                console.log('[WebSocket] 🔄 收到任务状态更新:', data.tasks);
+                // ✅ 任务状态更新
+                import('../../Store/SideBarRight/TasksSlice').then(module => {
+                  module.default.getState().setTasks(data.tasks);
+                });
+              } else if (data.type === 'task_cancelled') {
+                console.log('[WebSocket] ❌ 任务取消确认:', data.taskId);
+                // ✅ 任务取消确认
+                import('../../Store/SideBarRight/TasksSlice').then(module => {
+                  module.default.getState().updateTaskStatus(data.taskId, 'cancelled');
+                });
+              } else if (data.type === 'interrupted') {
+                console.log('\n[WebSocket] 🛑 收到中断信号');
+                console.log('  - 已生成内容长度:', data.content?.length || 0);
+                // ✅ 处理中断：保存已生成的部分内容
+                isStreamComplete = true;
+                ws.close();
+                set({ wsConnection: null, isGenerating: false });
               } else if (data.type === 'complete') {
+                console.log('\n[WebSocket] ✅ 收到完成信号');
+                console.log('  - 总 Chunks:', chunkCount);
+                console.log('  - 消息长度:', assistantMessage.length);
                 // 完成响应
                 isStreamComplete = true;
                 ws.close();
                 set({ wsConnection: null, isGenerating: false });
               } else if (data.type === 'error') {
+                console.error('[WebSocket] ❌ 收到错误:', data.message);
                 // 错误处理
                 set({
                   error: data.message,
@@ -272,23 +383,74 @@ const useChatBoxStore = create(
             // 发送请求到WebSocket（确保连接已建立）
             const sendAfterConnect = () => {
               if (ws.readyState === WebSocket.OPEN) {
-                console.log('[WebSocket] 发送消息', { readyState: ws.readyState });
+                // ✅ 获取 API 配置
+                const apiConfigData = {
+                  api_url: apiConfigStore.currentProfile?.apis?.mainLLM?.apiUrl || '',
+                  api_key: apiConfigStore.currentProfile?.apis?.mainLLM?.apiKey ? '***' : '',
+                  model: apiConfigStore.currentProfile?.apis?.mainLLM?.model || ''
+                };
+                
+                console.log('\n' + '-'.repeat(80));
+                console.log('[WebSocket] 📤 发送消息:');
+                console.log('  - Floor:', nextFloor);
+                console.log('  - Role:', currentRole);
+                console.log('  - Chat:', actualChat);
+                console.log('  - Stream:', options.streamOutput);
+                console.log('  - Message Length:', processedContent.length);
+                console.log('  - API Config:', apiConfigData);
+                console.log('  - Current Profile:', apiConfigStore.currentProfile);
+                console.log('-'.repeat(80) + '\n');
+                
                 ws.send(JSON.stringify({
                   floor: nextFloor,
-                  mes: content,
+                  mes: processedContent,  // 使用处理后的内容
                   is_user: true,
                   currentRole: currentRole,
                   currentChat: actualChat,  // 使用 actualChat
                   options: options,
                   apiConfig: {
-                    api_url: apiConfigStore.allApis.find(api => api.category === 'text' && api.id === apiConfigStore.activeMap.text)?.api_url || '',
-                    api_key: apiConfigStore.allApis.find(api => api.category === 'text' && api.id === apiConfigStore.activeMap.text)?.api_key || ''
+                    // 从 currentProfile 中获取 mainLLM 配置（不包含 apiKey）
+                    api_url: apiConfigStore.currentProfile?.apis?.mainLLM?.apiUrl || '',
+                    model: apiConfigStore.currentProfile?.apis?.mainLLM?.model || ''
+                  },
+                  // ✅ 传递 profileId，让后端从配置文件读取 API Key
+                  currentProfile: {
+                    id: apiConfigStore.currentProfile?.id || null
                   },
                   presetConfig: {
                     selectedPreset: presetStore.selectedPreset,
                     parameters: presetStore.parameters,
                     promptComponents: presetStore.promptComponents
                   },
+                  // ✅ 角色卡数据
+                  characterData: selectedCharacter ? {
+                    id: selectedCharacter.id,
+                    name: selectedCharacter.name,
+                    description: selectedCharacter.description,
+                    personality: selectedCharacter.personality,
+                    scenario: selectedCharacter.scenario,
+                    first_mes: selectedCharacter.first_mes,
+                    mes_example: selectedCharacter.mes_example,
+                    worldInfoId: selectedCharacter.worldInfoId || null,  // 绑定的世界书ID
+                    tags: selectedCharacter.tags || [],
+                    categories: selectedCharacter.categories || []
+                  } : null,
+                  // ✅ 世界书数据
+                  worldBookData: {
+                    globalBooks: globalWorldBooks.map(wb => ({
+                      id: wb.id,
+                      name: wb.name,
+                      description: wb.description
+                    })),
+                    characterBookId: selectedCharacter?.worldInfoId || null  // 角色绑定的世界书ID
+                  },
+                  // ✅ 动态表格数据（如果启用）
+                  dynamicTableData: options.dynamicTable ? {
+                    headers: selectedCharacter?.tableHeaders || [],
+                    currentValues: selectedCharacter?.tableDefaults || {}
+                  } : null,
+                  // ✅ 时间戳（用于冲突解决）
+                  timestamp: Date.now(),
                   stream: options.streamOutput
                 }));
               } else if (ws.readyState === WebSocket.CONNECTING) {
@@ -317,9 +479,24 @@ const useChatBoxStore = create(
 
         // 终止生成
         stopGeneration: () => set((state) => {
-          if (state.wsConnection) {
-            state.wsConnection.close();
+          if (state.wsConnection && state.wsConnection.readyState === WebSocket.OPEN) {
+            console.log('[ChatBoxStore] 🛑 发送终止信号...');
+            
+            // ✅ 先发送取消任务信号给后端
+            state.wsConnection.send(JSON.stringify({
+              type: 'cancel_task',
+              taskId: 'current_llm_generation'  // 标记为当前LLM生成任务
+            }));
+            
+            // 等待一小段时间让后端处理
+            setTimeout(() => {
+              if (state.wsConnection) {
+                state.wsConnection.close();
+                console.log('[ChatBoxStore] 🔌 WebSocket 已关闭');
+              }
+            }, 100);
           }
+          
           return {
             isGenerating: false,
             wsConnection: null
@@ -517,7 +694,37 @@ const useChatBoxStore = create(
         partialize: (state) => ({
           // 只持久化选项状态，不持久化聊天历史等
           options: state.options
-        })
+        }),
+        merge: (persistedState, currentState) => {
+          // 合并持久化状态和当前状态
+          const merged = {
+            ...currentState,
+            ...persistedState,
+          };
+          
+          // 确保 options 中的所有字段都存在，使用默认值填充缺失的字段
+          if (persistedState?.options) {
+            merged.options = {
+              dynamicTable: persistedState.options.dynamicTable ?? false,
+              streamOutput: persistedState.options.streamOutput ?? false,
+              imageWorkflow: persistedState.options.imageWorkflow ?? false,
+              // 兼容旧版本：如果存在 htmlRender/markdownRender，转换为 renderMode
+              renderMode: (() => {
+                // 优先使用新的 renderMode
+                if (persistedState.options.renderMode) {
+                  return persistedState.options.renderMode;
+                }
+                // 兼容旧版本的 htmlRender/markdownRender
+                if (persistedState.options.markdownRender) return 'markdown';
+                if (persistedState.options.htmlRender) return 'html';
+                return 'none';
+              })(),
+              autoDiceRoll: persistedState.options.autoDiceRoll ?? false,
+            };
+          }
+          
+          return merged;
+        }
       }
     )
   )

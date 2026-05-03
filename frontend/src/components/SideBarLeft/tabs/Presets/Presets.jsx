@@ -77,6 +77,7 @@ const PresetPanel = () => {
     top_k: "随机采样范围，从概率最高的K个词中选择",
     max_ctx: "上下文窗口大小(Token上限)",
     max_tokens: "单次回复的最大长度",
+    request_timeout: "LLM请求超时时间（秒）",
     seed: "随机种子(-1为随机)",
     n: "生成回复的数量"
   };
@@ -90,6 +91,7 @@ const PresetPanel = () => {
     top_k: "Top-K",
     max_ctx: "上下文",
     max_tokens: "MaxTok",
+    request_timeout: "超时",
     seed: "种子",
     n: "数量"
   };
@@ -114,7 +116,7 @@ const PresetPanel = () => {
     let convertedValue = value;
     if (name === 'temperature' || name === 'freq_penalty' || name === 'pres_penalty' || name === 'top_p') {
       convertedValue = parseFloat(value);
-    } else if (name === 'top_k' || name === 'max_ctx' || name === 'max_tokens' || name === 'seed' || name === 'n') {
+    } else if (name === 'top_k' || name === 'max_ctx' || name === 'max_tokens' || name === 'request_timeout' || name === 'seed' || name === 'n') {
       convertedValue = parseInt(value, 10);
     }
 
@@ -186,7 +188,8 @@ const PresetPanel = () => {
           top_k: importedPreset.topK,
           frequency_penalty: importedPreset.frequencyPenalty,
           presence_penalty: importedPreset.presencePenalty,
-          max_tokens: importedPreset.maxLength
+          max_tokens: importedPreset.maxLength,
+          request_timeout: importedPreset.requestTimeout || 60
         };
         
         // 转换 entries 为 promptComponents 格式
@@ -213,7 +216,8 @@ const PresetPanel = () => {
           presence_penalty: importedPreset.presence_penalty,
           top_p: importedPreset.top_p,
           top_k: importedPreset.top_k,
-          max_tokens: importedPreset.max_tokens || importedPreset.openai_max_tokens
+          max_tokens: importedPreset.max_tokens || importedPreset.openai_max_tokens,
+          request_timeout: importedPreset.request_timeout || 60
         };
         importedComponents = importedPreset.promptComponents || [];
       }
@@ -261,6 +265,7 @@ const PresetPanel = () => {
           frequencyPenalty: parameters.frequency_penalty,
           presencePenalty: parameters.presence_penalty,
           maxLength: parameters.max_tokens,
+          requestTimeout: parameters.request_timeout || 60,
           isDefault: false,
           
           // PromptPresetView 部分
@@ -740,6 +745,25 @@ const PresetPanel = () => {
                 max="100000"
                 value={parameters.max_tokens}
                 onChange={(e) => handleParameterChange('max_tokens', e.target.value)}
+                className="parameter-input-compact"
+              />
+            </div>
+
+            {/* 请求超时输入框 */}
+            <div className="parameter-row-compact">
+              <label
+                className="parameter-label-compact"
+                onMouseEnter={(e) => showTooltip(e, parameterDescriptions.request_timeout)}
+                onMouseLeave={hideTooltip}
+              >
+                {parameterLabels.request_timeout}
+              </label>
+              <input
+                type="number"
+                min="5"
+                max="600"
+                value={parameters.request_timeout || 60}
+                onChange={(e) => handleParameterChange('request_timeout', e.target.value)}
                 className="parameter-input-compact"
               />
             </div>

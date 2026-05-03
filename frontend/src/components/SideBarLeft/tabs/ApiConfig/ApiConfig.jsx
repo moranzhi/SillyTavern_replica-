@@ -6,7 +6,7 @@ import ComfyUIWorkflowManager from './ComfyUIWorkflowManager';
 import './ApiConfig.css';
 
 const ApiConfig = () => {
-  // 从store中获取状态和方法
+  // 从 store中获取状态和方法
   const {
     profiles,
     currentProfile,
@@ -77,21 +77,11 @@ const ApiConfig = () => {
   // 跟踪哪些 API 有修改
   const [modifiedApis, setModifiedApis] = useState({});
   
+  // 跟踪用户是否正在编辑 API Key（用于控制脱敏显示）
+  const [isEditingApiKey, setIsEditingApiKey] = useState(false);
+  
   // 获取当前激活的分页
   const { activeTab } = useSideBarLeftStore();
-  
-  // 记录上一次的分页状态
-  const prevActiveTabRef = React.useRef(activeTab);
-
-  // 组件加载时获取配置文件列表 - 只在切换到API分页时刷新
-  useEffect(() => {
-    // 检测是否从其他分页切换到API分页
-    if (activeTab === 'api' && prevActiveTabRef.current !== 'api') {
-      fetchProfiles();
-    }
-    // 更新上一次的分页状态
-    prevActiveTabRef.current = activeTab;
-  }, [activeTab, fetchProfiles]);
 
   // 当选中配置文件时，加载该配置
   useEffect(() => {
@@ -99,6 +89,15 @@ const ApiConfig = () => {
       loadProfile(selectedProfileId);
     }
   }, [selectedProfileId]);
+
+  // 当 profiles 加载完成后，如果没有选中的配置文件，则自动加载第一个
+  useEffect(() => {
+    if (profiles.length > 0 && !selectedProfileId && activeTab === 'api') {
+      // 尝试加载 activeMap 中记录的配置文件，如果没有则加载第一个
+      const defaultProfileId = activeMap[currentCategory] || profiles[0].id;
+      setSelectedProfileId(defaultProfileId);
+    }
+  }, [profiles, selectedProfileId, activeTab, currentCategory, activeMap]);
 
   // 加载配置文件
   const loadProfile = async (profileId) => {
@@ -122,6 +121,11 @@ const ApiConfig = () => {
   const handleChange = (e, path = null) => {
     const { name, value, type, checked } = e.target;
     const newValue = type === 'checkbox' ? checked : value;
+    
+    // 如果是 API Key 字段，标记为正在编辑
+    if (name === 'apiKey') {
+      setIsEditingApiKey(true);
+    }
     
     if (path) {
       // 嵌套路径更新，例如: ['imageModel', 'local', 'apiUrl']
@@ -267,8 +271,10 @@ const ApiConfig = () => {
       return;
     }
     
-    if (!currentApi.apiKey) {
-      alert('请先填写 API 密钥');
+    // 检查 API Key：可以为空（如果已保存过，后端会使用保存的 key）
+    // 但如果既没有输入 key，也没有保存过，则会失败
+    if (!currentApi.apiKey || currentApi.apiKey.trim() === '') {
+      alert('请先填写 API 密钥，或先保存配置文件');
       return;
     }
     
@@ -277,6 +283,7 @@ const ApiConfig = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          id: selectedProfileId || null,  // 使用 id 字段传递 profileId
           apiUrl: currentApi.apiUrl,
           apiKey: currentApi.apiKey,
           category: currentCategory,
@@ -388,17 +395,7 @@ const ApiConfig = () => {
     if (selectedProfileId && confirm('确定要删除此配置文件吗？')) {
       await deleteProfile(selectedProfileId);
       setSelectedProfileId('');
-      handleCreateNew();
     }
-  };
-
-  // 处理设为默认配置
-  const handleSetActive = async () => {
-    if (!selectedProfileId) {
-      alert('请先保存配置文件');
-      return;
-    }
-    await setActiveConfig(currentCategory, selectedProfileId);
   };
 
   // 配置区域标签（简短名称 + Tooltip）
@@ -409,8 +406,13 @@ const ApiConfig = () => {
     { id: 'ragEmbedding', label: '向量', tooltip: 'RAG 嵌入模型 - 用于文本向量化和检索' }
   ];
 
-  // 判断当前 API 密钥是否是脱敏的
-  const isApiKeyMasked = formData[currentCategory].apiKey && formData[currentCategory].apiKey.endsWith('****');
+  // 脱敏 API Key 显示（只显示最后6位）
+  const maskApiKey = (apiKey) => {
+    if (!apiKey || apiKey.length <= 6) {
+      return apiKey || '';
+    }
+    return '•'.repeat(apiKey.length - 6) + apiKey.slice(-6);
+  };
 
   // 计算有修改的 API 数量
   const modifiedCount = Object.keys(modifiedApis).filter(k => modifiedApis[k]).length;
@@ -438,40 +440,37 @@ const ApiConfig = () => {
                 onChange={handleSelectProfile}
                 className="form-control profile-select-input"
               >
-                <option value="">新建配置文件...</option>
-                {profiles.map(profile => (
-                  <option key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </option>
-                ))}
-              </select>
-              <div className="profile-buttons">
-                {!selectedProfileId ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={handleOpenSaveModal}
-                  >
-                    + 新建
-                  </button>
+                {profiles.length === 0 ? (
+                  <option value="">暂无配置文件</option>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={handleSetActive}
-                      disabled={activeMap[currentCategory] === selectedProfileId}
-                    >
-                      设为默认
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={handleDelete}
-                    >
-                      删除
-                    </button>
+                    <option value="">-- 选择配置文件 --</option>
+                    {profiles.map(profile => (
+                      <option key={profile.id} value={profile.id}>
+                        {profile.name}
+                      </option>
+                    ))}
                   </>
+                )}
+              </select>
+              <div className="profile-buttons">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleOpenSaveModal}
+                  title="创建新的配置文件"
+                >
+                  + 新建
+                </button>
+                {selectedProfileId && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={handleDelete}
+                    title="删除当前配置文件"
+                  >
+                    删除
+                  </button>
                 )}
               </div>
             </div>
@@ -606,13 +605,31 @@ const ApiConfig = () => {
               <div className="form-group">
                 <label htmlFor="cloud-apiKey">API Key</label>
                 <input
-                  type="password"
+                  type={isEditingApiKey ? 'text' : 'password'}
                   id="cloud-apiKey"
-                  value={formData.imageModel.cloud.apiKey}
+                  value={isEditingApiKey ? formData.imageModel.cloud.apiKey : maskApiKey(formData.imageModel.cloud.apiKey)}
                   onChange={(e) => handleChange(e, ['imageModel', 'cloud', 'apiKey'])}
-                  placeholder="sk-..."
+                  onBlur={() => setIsEditingApiKey(false)}
+                  onFocus={() => {
+                    if (formData.imageModel.cloud.apiKey && !isEditingApiKey) {
+                      // 聚焦时清空，让用户重新输入
+                      setFormData(prev => ({
+                        ...prev,
+                        imageModel: {
+                          ...prev.imageModel,
+                          cloud: {
+                            ...prev.imageModel.cloud,
+                            apiKey: ''
+                          }
+                        }
+                      }));
+                    }
+                    setIsEditingApiKey(true);
+                  }}
+                  placeholder="sk-...（输入新密钥将覆盖旧密钥）"
                   className="form-control"
                 />
+                <span className="form-hint">首次输入可见，之后仅显示最后6位</span>
               </div>
 
               <div className="form-group">
@@ -668,17 +685,29 @@ const ApiConfig = () => {
               <div className="form-group">
                 <label htmlFor="apiKey">密钥</label>
                 <input
-                  type="password"
+                  type={isEditingApiKey ? 'text' : 'password'}
                   id="apiKey"
                   name="apiKey"
-                  value={isApiKeyMasked ? '' : formData[currentCategory].apiKey}
+                  value={isEditingApiKey ? formData[currentCategory].apiKey : maskApiKey(formData[currentCategory].apiKey)}
                   onChange={handleChange}
-                  placeholder={isApiKeyMasked ? '已保存（留空保持不变）' : 'sk-...'}
+                  onBlur={() => setIsEditingApiKey(false)}
+                  onFocus={() => {
+                    if (formData[currentCategory].apiKey && !isEditingApiKey) {
+                      // 聚焦时清空，让用户重新输入
+                      setFormData(prev => ({
+                        ...prev,
+                        [currentCategory]: {
+                          ...prev[currentCategory],
+                          apiKey: ''
+                        }
+                      }));
+                    }
+                    setIsEditingApiKey(true);
+                  }}
+                  placeholder="sk-...（输入新密钥将覆盖旧密钥）"
                   className="form-control"
                 />
-                {isApiKeyMasked && (
-                  <span className="form-hint">当前密钥已加密存储</span>
-                )}
+                <span className="form-hint">首次输入可见，之后仅显示最后6位</span>
               </div>
 
               <div className="form-row">

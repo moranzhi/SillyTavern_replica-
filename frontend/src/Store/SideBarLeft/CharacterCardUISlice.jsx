@@ -7,8 +7,9 @@ import { create } from 'zustand';
 const useCharacterCardUIStore = create((set) => ({
   // ==================== 状态 ====================
   
-  // 筛选标签
-  filterTag: '',
+  // 筛选标签数组 - 支持多标签交集筛选
+  // 格式: ['include:tag1', 'exclude:tag2', 'include:tag3']
+  filterTags: [],
   
   // 是否处于编辑模式
   isEditing: false,
@@ -25,11 +26,27 @@ const useCharacterCardUIStore = create((set) => ({
   // ==================== Actions ====================
 
   /**
-   * 设置筛选标签
+   * 设置筛选标签（三次切换：无筛选 -> 包含 -> 排除 -> 无筛选）
    * @param {string} tag - 标签名
    */
   setFilterTag: (tag) => {
-    set({ filterTag: tag, currentPage: 1 }); // 重置页码
+    set((state) => {
+      const currentFilter = state.filterTag;
+      
+      // 如果点击的是同一个标签，循环切换状态
+      if (currentFilter && (currentFilter === tag || currentFilter === `include:${tag}` || currentFilter === `exclude:${tag}`)) {
+        if (currentFilter === tag || currentFilter === `include:${tag}`) {
+          // 从包含切换到排除
+          return { filterTag: `exclude:${tag}`, currentPage: 1 };
+        } else {
+          // 从排除切换到无筛选
+          return { filterTag: '', currentPage: 1 };
+        }
+      } else {
+        // 点击新标签，设置为包含模式
+        return { filterTag: `include:${tag}`, currentPage: 1 };
+      }
+    });
   },
 
   /**
@@ -54,7 +71,8 @@ const useCharacterCardUIStore = create((set) => ({
         first_mes: character.first_mes || '',
         mes_example: character.mes_example || '',
         categories: character.categories || [],
-        tags: character.tags || []
+        tags: character.tags || [],
+        worldInfoId: character.worldInfoId || null
       }
     });
   },

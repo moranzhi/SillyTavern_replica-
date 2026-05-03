@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import useAppLayoutStore from '../../../../Store/AppLayoutSlice';
 import './ThemeToggle.css';
 
 const themes = [
@@ -50,19 +51,16 @@ const themes = [
 
 const ThemeToggle = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState(() => {
-    return localStorage.getItem('colorTheme') || 'dark';
-  });
   const panelRef = useRef(null);
+  
+  // ✅ 从 Zustand store 获取主题状态和方法
+  const { colorTheme, setColorTheme } = useAppLayoutStore();
 
+  // ✅ 当 store 中的主题变化时，同步到 DOM
   useEffect(() => {
-    // 应用主题到 document
-    document.documentElement.setAttribute('data-theme', currentTheme);
-    document.documentElement.setAttribute('data-color-theme', currentTheme);
-    // 保存到 localStorage
-    localStorage.setItem('theme', currentTheme);
-    localStorage.setItem('colorTheme', currentTheme);
-  }, [currentTheme]);
+    document.documentElement.setAttribute('data-theme', colorTheme);
+    document.documentElement.setAttribute('data-color-theme', colorTheme);
+  }, [colorTheme]);
 
   // 点击外部关闭面板
   useEffect(() => {
@@ -82,11 +80,11 @@ const ThemeToggle = () => {
   }, [isOpen]);
 
   const handleThemeSelect = (themeId) => {
-    setCurrentTheme(themeId);
+    setColorTheme(themeId); // ✅ 使用 store 的方法
     setIsOpen(false);
   };
 
-  const currentThemeData = themes.find(t => t.id === currentTheme) || themes[2];
+  const currentThemeData = themes.find(t => t.id === colorTheme) || themes[2];
 
   return (
     <div className="theme-toggle-wrapper" ref={panelRef}>
@@ -108,7 +106,7 @@ const ThemeToggle = () => {
             {themes.map(theme => (
               <button
                 key={theme.id}
-                className={`theme-item ${currentTheme === theme.id ? 'active' : ''}`}
+                className={`theme-item ${colorTheme === theme.id ? 'active' : ''}`}
                 onClick={() => handleThemeSelect(theme.id)}
               >
                 <div className="theme-item-icon">{theme.icon}</div>

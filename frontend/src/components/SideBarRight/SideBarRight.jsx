@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
 import './SideBarRight.css';
 import Dice from './tabs/Dice';
-import Debug from './tabs/Debug';
 import Macros from './tabs/Macros';
 import Table from './tabs/Table';
 import RagRecall from './tabs/RagRecall';
+import WorldBookActive from './tabs/WorldBookActive'; // ✅ 世界书激活显示
+import Tasks from './tabs/Tasks'; // ✅ 任务队列分页
 import useSideBarRightStore from '../../Store/SideBarRight/SideBarRightSlice';
 
 const SideBarRight = () => {
@@ -22,10 +23,11 @@ const SideBarRight = () => {
   // 设置标签组件
   useEffect(() => {
     setTabComponent('dice', Dice);
-    setTabComponent('debug', Debug);
     setTabComponent('macros', Macros);
     setTabComponent('table', Table);
     setTabComponent('rag', RagRecall);
+    setTabComponent('worldbook_active', WorldBookActive); // ✅ 注册世界书激活组件
+    setTabComponent('tasks', Tasks); // ✅ 注册任务队列组件
   }, [setTabComponent]);
   
   // 保存分割线位置到 localStorage
@@ -100,7 +102,7 @@ const SideBarRight = () => {
           <div className="tab-content full-height">
             {(() => {
               const tab = allTabs.find(t => t.id === selectedTabs[0]);
-              return tab.component ? <tab.component /> : <div>{tab.label}内容</div>;
+              return tab && tab.component ? <tab.component /> : <div>{tab?.label || '未知'}内容</div>;
             })()}
           </div>
         ) : (
@@ -112,7 +114,7 @@ const SideBarRight = () => {
             >
               {(() => {
                 const tab = allTabs.find(t => t.id === selectedTabs[0]);
-                return tab.component ? <tab.component /> : <div>{tab.label}内容</div>;
+                return tab && tab.component ? <tab.component /> : <div>{tab?.label || '未知'}内容</div>;
               })()}
             </div>
             
@@ -130,7 +132,7 @@ const SideBarRight = () => {
             >
               {(() => {
                 const tab = allTabs.find(t => t.id === selectedTabs[1]);
-                return tab.component ? <tab.component /> : <div>{tab.label}内容</div>;
+                return tab && tab.component ? <tab.component /> : <div>{tab?.label || '未知'}内容</div>;
               })()}
             </div>
           </>

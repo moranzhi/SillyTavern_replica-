@@ -1,6 +1,9 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware'; // ✅ 添加持久化支持
 
-const usePresetStore = create((set, get) => ({
+const usePresetStore = create(
+  persist(
+    (set, get) => ({
   // 预设选择
   selectedPreset: '',
 
@@ -405,6 +408,47 @@ const usePresetStore = create((set, get) => ({
     const { presets, pageSize } = get();
     return Math.ceil(presets.length / pageSize);
   }
-}));
+  }), // ✅ 闭合 (set, get) => ({...})
+  {
+    name: 'PresetStore', // localStorage 中的键名
+    partialize: (state) => ({
+      // ✅ 持久化选中的预设名称
+      selectedPreset: state.selectedPreset,
+      // ✅ 持久化参数设置
+      parameters: state.parameters,
+      // ✅ 持久化提示词组件配置
+      promptComponents: state.promptComponents,
+      // ✅ 持久化折叠状态
+      isParametersExpanded: state.isParametersExpanded
+    }),
+    // ✅ 恢复时的回调
+    onRehydrateStorage: () => {
+      return (state, error) => {
+        if (error) {
+          console.error('[PresetStore] 恢复状态失败:', error);
+          return;
+        }
+        
+        if (state?.selectedPreset) {
+          console.log(`[PresetStore] 🔄 恢复上次选中的预设: ${state.selectedPreset}`);
+          // 异步加载预设详情
+          setTimeout(() => {
+            usePresetStore.getState().fetchPresets().then(() => {
+              // 加载完列表后，重新选择之前选中的预设以加载其详细配置
+              if (state.selectedPreset) {
+                usePresetStore.getState().setSelectedPreset(state.selectedPreset).catch(err => {
+                  console.error('[PresetStore] 加载预设详情失败:', err);
+                });
+              }
+            }).catch(err => {
+              console.error('[PresetStore] 加载预设列表失败:', err);
+            });
+          }, 0);
+        }
+      };
+    }
+  }
+  ) // ✅ 闭合 persist(
+);
 
 export default usePresetStore;
