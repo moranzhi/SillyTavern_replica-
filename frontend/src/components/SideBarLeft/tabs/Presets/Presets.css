@@ -18,7 +18,7 @@
   border-radius: 4px;
   font-size: 11px;
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--z-tooltip); /* ✅ 组件层 - 悬浮提示 */
   pointer-events: none;
   box-shadow: var(--shadow-md);
   transform: translate(-50%, -100%);
@@ -100,15 +100,13 @@
 }
 
 .dropdown-menu {
-  position: absolute;
-  top: 100%;
-  right: 0;
+  position: fixed;
   margin-top: 4px;
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border);
   border-radius: 6px;
   box-shadow: var(--shadow-lg);
-  z-index: 1100; /* ✅ 高于 ChatBox (z-index: 1000) */
+  z-index: var(--z-dropdown-menu); /* ✅ 组件层 - 下拉菜单 */
   min-width: 140px;
   padding: 4px;
 }
@@ -139,6 +137,15 @@
   cursor: not-allowed;
 }
 
+.dropdown-item.delete-item {
+  color: #dc3545;
+}
+
+.dropdown-item.delete-item:hover:not(:disabled) {
+  background: #fff5f5;
+  color: #c82333;
+}
+
 /* 对话框 */
 .preset-save-dialog,
 .preset-edit-dialog,
@@ -151,7 +158,7 @@
   padding: 16px;
   border-radius: 6px;
   box-shadow: var(--shadow-lg);
-  z-index: 1000;
+  z-index: var(--z-modal-content); /* ✅ 弹窗层 - 对话框内容 */
   min-width: 280px;
 }
 
@@ -282,6 +289,49 @@
   padding: 16px;
   flex: 1;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ✅ 角色选择器 */
+.component-role-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.role-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.role-select {
+  flex: 1;
+  padding: 6px 10px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.role-select:hover {
+  border-color: var(--color-accent-light);
+}
+
+.role-select:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-light);
 }
 
 .component-textarea {
@@ -693,6 +743,41 @@
   font-weight: 500;
   min-width: 80px;
   text-align: center;
+}
+
+/* ✅ 页码跳转容器 */
+.page-jump-container {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.page-jump-input {
+  width: 50px;
+  padding: 4px 6px;
+  font-size: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  text-align: center;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.page-jump-input:hover {
+  border-color: var(--color-border-focus);
+}
+
+.page-jump-input:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-light);
+}
+
+.btn-jump {
+  padding: 5px 8px;
+  font-size: 12px;
+  min-width: 40px;
 }
 
 .page-size-selector {

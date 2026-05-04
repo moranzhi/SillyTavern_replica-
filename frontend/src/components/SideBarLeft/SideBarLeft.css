@@ -3,7 +3,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible; /* ✅ 允许 fixed 定位的子元素显示 */
 }
 
 .sidebar-tabs {

@@ -81,11 +81,6 @@ const Settings = () => {
 
   return (
     <div className="settings-container">
-      {/* 标题 */}
-      <div className="settings-header">
-        <h2>系统设置</h2>
-      </div>
-
       {/* 消息提示 */}
       {message.text && (
         <div className={`message ${message.type}`}>
@@ -93,171 +88,216 @@ const Settings = () => {
         </div>
       )}
 
-      {/* 分页标签 */}
-      <div className="settings-tabs">
-        <button
-          className={`tab-button ${activeTab === 'regex' ? 'active' : ''}`}
-          onClick={() => setActiveTab('regex')}
-        >
-          正则规则
-        </button>
-        <button
-          className={`tab-button ${activeTab === 'thinking' ? 'active' : ''}`}
-          onClick={() => setActiveTab('thinking')}
-        >
-          思考标签
-        </button>
-        <button
-          className={`tab-button ${activeTab === 'general' ? 'active' : ''}`}
-          onClick={() => setActiveTab('general')}
-        >
-          通用设置
-        </button>
-      </div>
+      {/* SillyTavern 风格：左右分栏布局 */}
+      <div className="settings-layout">
+        {/* 左侧：垂直标签栏 */}
+        <div className="settings-sidebar">
+          <button
+            className={`sidebar-tab ${activeTab === 'regex' ? 'active' : ''}`}
+            onClick={() => setActiveTab('regex')}
+          >
+            <span className="tab-icon">📝</span>
+            <span className="tab-label">正则规则</span>
+          </button>
+          <button
+            className={`sidebar-tab ${activeTab === 'thinking' ? 'active' : ''}`}
+            onClick={() => setActiveTab('thinking')}
+          >
+            <span className="tab-icon">💭</span>
+            <span className="tab-label">思考标签</span>
+          </button>
+          <button
+            className={`sidebar-tab ${activeTab === 'general' ? 'active' : ''}`}
+            onClick={() => setActiveTab('general')}
+          >
+            <span className="tab-icon">⚙️</span>
+            <span className="tab-label">通用设置</span>
+          </button>
+        </div>
 
-      {/* 内容区域 */}
-      <div className="settings-content">
-        {loading && <div className="loading">加载中...</div>}
+        {/* 右侧：内容区域 */}
+        <div className="settings-main">
+          {loading && <div className="loading">加载中...</div>}
 
-        {/* 正则规则设置 */}
-        {activeTab === 'regex' && (
-          <div className="settings-section">
-            <h3>正则规则管理</h3>
-            <p className="section-description">
-              管理文本处理规则，支持 SillyTavern 格式导入
-            </p>
-            
-            <div className="setting-item">
-              <label>规则文件位置</label>
-              <code>data/regex/</code>
-              <ul className="file-structure">
-                <li>📁 global/ - 全局规则</li>
-                <li>📁 characters/ - 角色卡规则</li>
-                <li>📁 presets/ - 预设规则</li>
-              </ul>
-            </div>
-
-            <div className="setting-item">
-              <label>导入规则</label>
-              <input
-                type="file"
-                accept=".json"
-                onChange={async (e) => {
-                  const file = e.target.files[0];
-                  if (!file) return;
-                  
-                  const formData = new FormData();
-                  formData.append('file', file);
-                  
-                  try {
-                    const response = await fetch('/api/regex/import', {
-                      method: 'POST',
-                      body: formData
-                    });
-                    
-                    const data = await response.json();
-                    if (data.success) {
-                      showMessage('success', data.message);
-                    } else {
-                      showMessage('error', '导入失败');
-                    }
-                  } catch (error) {
-                    showMessage('error', '导入失败');
-                  }
-                }}
-              />
-              <small>支持 SillyTavern 格式的规则文件</small>
-            </div>
-
-            <div className="setting-item">
-              <button className="btn-primary" onClick={() => window.open('/api/regex/export/global', '_blank')}>
-                导出全局规则
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* 思考标签配置 */}
-        {activeTab === 'thinking' && (
-          <div className="settings-section">
-            <h3>思考标签配置</h3>
-            <p className="section-description">
-              配置 AI 推理/思考内容的标记标签
-            </p>
-            
-            <div className="setting-item">
-              <label htmlFor="thinking-prefix">前缀</label>
-              <input
-                id="thinking-prefix"
-                type="text"
-                value={settings.thinkingTagPrefix}
-                onChange={(e) => handleInputChange('thinkingTagPrefix', e.target.value)}
-                placeholder="<thinking>"
-              />
-              <small>默认值：&lt;thinking&gt;</small>
-            </div>
-
-            <div className="setting-item">
-              <label htmlFor="thinking-suffix">后缀</label>
-              <input
-                id="thinking-suffix"
-                type="text"
-                value={settings.thinkingTagSuffix}
-                onChange={(e) => handleInputChange('thinkingTagSuffix', e.target.value)}
-                placeholder="</thinking>"
-              />
-              <small>默认值：&lt;/thinking&gt;</small>
-            </div>
-
-            <div className="setting-item preview">
-              <label>预览效果</label>
-              <div className="preview-box">
-                <div className="original">
-                  <strong>原始内容：</strong>
-                  <p>这是回复 {settings.thinkingTagPrefix}思考过程{settings.thinkingTagSuffix} 继续</p>
+          {/* 正则规则设置 */}
+          {activeTab === 'regex' && (
+            <div className="settings-panel">
+              <div className="panel-header">
+                <h3>📝 正则规则管理</h3>
+                <p className="panel-description">
+                  管理文本处理规则，支持 SillyTavern 格式导入
+                </p>
+              </div>
+              
+              <div className="settings-group">
+                <div className="group-title">规则文件结构</div>
+                <div className="setting-row">
+                  <div className="row-label">存储位置</div>
+                  <div className="row-content">
+                    <code className="path-code">data/regex/</code>
+                  </div>
                 </div>
-                <div className="processed">
-                  <strong>处理后：</strong>
-                  <p>这是回复  继续</p>
+                <ul className="file-structure-list">
+                  <li><span className="folder-icon">📁</span> global/ - 全局规则</li>
+                  <li><span className="folder-icon">📁</span> characters/ - 角色卡规则</li>
+                  <li><span className="folder-icon">📁</span> presets/ - 预设规则</li>
+                </ul>
+              </div>
+
+              <div className="settings-group">
+                <div className="group-title">导入导出</div>
+                <div className="setting-row">
+                  <div className="row-label">导入规则文件</div>
+                  <div className="row-content">
+                    <input
+                      type="file"
+                      accept=".json"
+                      className="file-input"
+                      onChange={async (e) => {
+                        const file = e.target.files[0];
+                        if (!file) return;
+                        
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        
+                        try {
+                          const response = await fetch('/api/regex/import', {
+                            method: 'POST',
+                            body: formData
+                          });
+                          
+                          const data = await response.json();
+                          if (data.success) {
+                            showMessage('success', data.message);
+                          } else {
+                            showMessage('error', '导入失败');
+                          }
+                        } catch (error) {
+                          showMessage('error', '导入失败');
+                        }
+                      }}
+                    />
+                    <small className="hint-text">支持 SillyTavern 格式的规则文件</small>
+                  </div>
+                </div>
+                
+                <div className="setting-row">
+                  <div className="row-label">导出全局规则</div>
+                  <div className="row-content">
+                    <button 
+                      className="btn-action" 
+                      onClick={() => window.open('/api/regex/export/global', '_blank')}
+                    >
+                      📥 导出 JSON
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
+          )}
 
-            <div className="setting-item">
-              <button className="btn-primary" onClick={saveSettings} disabled={loading}>
-                {loading ? '保存中...' : '保存设置'}
-              </button>
-            </div>
-          </div>
-        )}
+          {/* 思考标签配置 */}
+          {activeTab === 'thinking' && (
+            <div className="settings-panel">
+              <div className="panel-header">
+                <h3>💭 思考标签配置</h3>
+                <p className="panel-description">
+                  配置 AI 推理/思考内容的标记标签
+                </p>
+              </div>
+              
+              <div className="settings-group">
+                <div className="group-title">标签设置</div>
+                <div className="setting-row">
+                  <div className="row-label">前缀</div>
+                  <div className="row-content">
+                    <input
+                      type="text"
+                      value={settings.thinkingTagPrefix}
+                      onChange={(e) => handleInputChange('thinkingTagPrefix', e.target.value)}
+                      placeholder="&lt;thinking&gt;"
+                      className="text-input"
+                    />
+                    <small className="hint-text">默认值：&lt;thinking&gt;</small>
+                  </div>
+                </div>
 
-        {/* 通用设置 */}
-        {activeTab === 'general' && (
-          <div className="settings-section">
-            <h3>通用设置</h3>
-            <p className="section-description">
-              其他系统级配置
-            </p>
-            
-            <div className="setting-item">
-              <label htmlFor="current-preset">当前预设</label>
-              <input
-                id="current-preset"
-                type="text"
-                value={settings.currentPresetName || ''}
-                onChange={(e) => handleInputChange('currentPresetName', e.target.value || null)}
-                placeholder="未选择"
-              />
-              <small>影响全局正则规则的启用</small>
-            </div>
+                <div className="setting-row">
+                  <div className="row-label">后缀</div>
+                  <div className="row-content">
+                    <input
+                      type="text"
+                      value={settings.thinkingTagSuffix}
+                      onChange={(e) => handleInputChange('thinkingTagSuffix', e.target.value)}
+                      placeholder="&lt;/thinking&gt;"
+                      className="text-input"
+                    />
+                    <small className="hint-text">默认值：&lt;/thinking&gt;</small>
+                  </div>
+                </div>
+              </div>
 
-            <div className="setting-item">
-              <button className="btn-primary" onClick={saveSettings} disabled={loading}>
-                {loading ? '保存中...' : '保存设置'}
-              </button>
+              <div className="settings-group">
+                <div className="group-title">效果预览</div>
+                <div className="preview-container">
+                  <div className="preview-section">
+                    <div className="preview-label">原始内容：</div>
+                    <div className="preview-code">
+                      这是回复 {settings.thinkingTagPrefix}思考过程{settings.thinkingTagSuffix} 继续
+                    </div>
+                  </div>
+                  <div className="preview-section">
+                    <div className="preview-label">处理后：</div>
+                    <div className="preview-code processed">
+                      这是回复  继续
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="settings-group actions-group">
+                <button className="btn-save" onClick={saveSettings} disabled={loading}>
+                  {loading ? '保存中...' : '💾 保存设置'}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+
+          {/* 通用设置 */}
+          {activeTab === 'general' && (
+            <div className="settings-panel">
+              <div className="panel-header">
+                <h3>⚙️ 通用设置</h3>
+                <p className="panel-description">
+                  其他系统级配置
+                </p>
+              </div>
+              
+              <div className="settings-group">
+                <div className="group-title">预设配置</div>
+                <div className="setting-row">
+                  <div className="row-label">当前预设</div>
+                  <div className="row-content">
+                    <input
+                      type="text"
+                      value={settings.currentPresetName || ''}
+                      onChange={(e) => handleInputChange('currentPresetName', e.target.value || null)}
+                      placeholder="未选择"
+                      className="text-input"
+                    />
+                    <small className="hint-text">影响全局正则规则的启用</small>
+                  </div>
+                </div>
+              </div>
+
+              <div className="settings-group actions-group">
+                <button className="btn-save" onClick={saveSettings} disabled={loading}>
+                  {loading ? '保存中...' : '💾 保存设置'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

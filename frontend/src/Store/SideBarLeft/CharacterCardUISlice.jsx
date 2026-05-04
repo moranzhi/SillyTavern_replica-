@@ -72,7 +72,10 @@ const useCharacterCardUIStore = create((set) => ({
         mes_example: character.mes_example || '',
         categories: character.categories || [],
         tags: character.tags || [],
-        worldInfoId: character.worldInfoId || null
+        worldInfoId: character.worldInfoId || null,
+        // ✅ 动态表格数据
+        tableHeaders: character.tableHeaders || [],
+        tableDefaults: character.tableDefaults || {}
       }
     });
   },

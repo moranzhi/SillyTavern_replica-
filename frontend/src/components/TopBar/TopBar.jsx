@@ -244,7 +244,7 @@ const Toolbar = () => {
         <div className="panel-overlay" ref={panelRef}>
           <div className="panel-content settings-panel">
             <div className="panel-header">
-              <h3>系统设置</h3>
+              <h2>系统设置</h2>
               <button className="close-panel-button" onClick={handleClosePanel} title="关闭">
                 ✕
               </button>

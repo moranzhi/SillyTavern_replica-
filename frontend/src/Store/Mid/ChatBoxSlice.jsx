@@ -534,6 +534,7 @@ const useChatBoxStore = create(
                   if (characterData.first_mes && characterData.first_mes.trim()) {
                     // 创建临时的开场白消息（不保存到后端）
                     messages = [{
+                      id: Date.now(), // ✅ 添加唯一 ID
                       floor: 1,
                       mes: characterData.first_mes,
                       is_user: false,

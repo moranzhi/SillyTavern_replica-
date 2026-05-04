@@ -7,7 +7,7 @@
   background-color: var(--color-bg-secondary);
   border-bottom: 1px solid var(--color-border-light);
   box-shadow: var(--shadow-sm);
-  z-index: 100; /* 降低层级,不遮挡悬浮提示 */
+  z-index: var(--z-top-bar); /* ✅ 组件层 - TopBar */
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }

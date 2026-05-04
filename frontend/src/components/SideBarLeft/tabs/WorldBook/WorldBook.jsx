@@ -1,4 +1,5 @@
 import React, {useEffect, useState} from 'react';
+import ReactDOM from 'react-dom'; // ✅ 用于 Portal
 import './WorldBook.css';
 import useWorldBookStore from '../../../../Store/SideBarLeft/WorldBookSlice';
 import useSideBarLeftStore from '../../../../Store/SideBarLeft/SideBarLeftSlice';
@@ -76,11 +77,16 @@ const WorldBook = () => {
   // 分页状态
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20); // 默认每页20条
+  const [jumpPageInput, setJumpPageInput] = useState(''); // ✅ 页码跳转输入
   
   // ✅ 排序状态
   const [sortBy, setSortBy] = useState('order'); // 'name' | 'name_desc' | 'order'
   const [activeFirst, setActiveFirst] = useState(false); // 激活条目优先
   const [showSortMenu, setShowSortMenu] = useState(false); // 显示排序菜单
+  
+  // 下拉菜单位置
+  const [sortDropdownPosition, setSortDropdownPosition] = useState({ top: 0, right: 0 });
+  const [worldbookDropdownPosition, setWorldbookDropdownPosition] = useState({ top: 0, left: 0 });
   
   // ✅ 点击外部关闭排序下拉菜单
   useEffect(() => {
@@ -88,13 +94,17 @@ const WorldBook = () => {
       if (showSortMenu && !event.target.closest('.sort-settings-container')) {
         setShowSortMenu(false);
       }
+      // ✅ 点击外部关闭世界书下拉菜单
+      if (showWorldBookDropdown && !event.target.closest('.worldbook-dropdown-container')) {
+        setShowWorldBookDropdown(false);
+      }
     };
     
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showSortMenu]);
+  }, [showSortMenu, showWorldBookDropdown]);
   
   // 获取当前激活的分页
   const { activeTab } = useSideBarLeftStore();
@@ -267,6 +277,7 @@ const WorldBook = () => {
 
   const handleEntryClick = (entry) => {
     setCurrentEntry(entry);
+    setLocalEntry(entry); // ✅ 设置本地状态以在编辑面板中显示
     setShowEditPanel(true);
   };
 
@@ -279,6 +290,27 @@ const WorldBook = () => {
     try {
       await updateWorldBookEntry(currentWorldBook.name, currentEntry.uid, updatedEntry);
       setCurrentEntry(updatedEntry);
+      // 更新成功后刷新当前页
+      await fetchWorldBookEntries(currentWorldBook.name, currentPage, pageSize);
+      console.log(`[WorldBook] ✅ 快速更新 ${field} 成功`);
+    } catch (err) {
+      console.error(`[WorldBook] ❌ 快速更新 ${field} 失败:`, err);
+    }
+  };
+
+  // ✅ 处理列表中条目的快速更新（不依赖 currentEntry）
+  const handleEntryQuickUpdate = async (entry, field, value) => {
+    if (!currentWorldBook) return;
+    
+    const updatedEntry = { ...entry, [field]: value };
+    
+    try {
+      await updateWorldBookEntry(currentWorldBook.name, entry.uid, updatedEntry);
+      // 如果当前正在编辑这个条目，也更新 currentEntry 和 localEntry
+      if (currentEntry?.uid === entry.uid) {
+        setCurrentEntry(updatedEntry);
+        setLocalEntry(updatedEntry);
+      }
       // 更新成功后刷新当前页
       await fetchWorldBookEntries(currentWorldBook.name, currentPage, pageSize);
       console.log(`[WorldBook] ✅ 快速更新 ${field} 成功`);
@@ -305,6 +337,29 @@ const WorldBook = () => {
     setCurrentPage(1); // 重置到第一页
     try {
       await fetchWorldBookEntries(currentWorldBook.name, 1, newPageSize);
+    } catch (err) {
+      console.error('加载世界书条目失败:', err);
+    }
+  };
+
+  // ✅ 处理页码跳转
+  const handleJumpToPage = async () => {
+    if (!currentWorldBook || !jumpPageInput) return;
+    
+    const pageNum = parseInt(jumpPageInput);
+    const totalPages = entriesPagination.total_pages;
+    
+    // 验证页码范围
+    if (isNaN(pageNum) || pageNum < 1 || pageNum > totalPages) {
+      alert(`请输入 1 到 ${totalPages} 之间的页码`);
+      setJumpPageInput('');
+      return;
+    }
+    
+    setCurrentPage(pageNum);
+    setJumpPageInput('');
+    try {
+      await fetchWorldBookEntries(currentWorldBook.name, pageNum, pageSize);
     } catch (err) {
       console.error('加载世界书条目失败:', err);
     }
@@ -710,14 +765,33 @@ const WorldBook = () => {
 
             {/* 世界书选择区域 */}
             <div className="worldbook-selector">
-              <div className="dropdown" style={{flex: 1}}>
+              <div className="dropdown worldbook-dropdown-container" style={{flex: 1, position: 'relative'}}>
                 <button className="dropdown-btn"
-                        onClick={() => setShowWorldBookDropdown(!showWorldBookDropdown)}>
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          // ✅ 计算下拉菜单位置
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setWorldbookDropdownPosition({
+                            top: rect.bottom + 4, // 按钮下方 4px
+                            left: rect.left
+                          });
+                          setShowWorldBookDropdown(!showWorldBookDropdown);
+                        }}>
                   {currentWorldBook ? currentWorldBook.name : '选择世界书'}
                   <span>▼</span>
                 </button>
                 {showWorldBookDropdown && (
-                    <div className="dropdown-menu">
+                    <div 
+                      className="dropdown-menu"
+                      style={{
+                        position: 'fixed',
+                        top: `${worldbookDropdownPosition.top}px`,
+                        left: `${worldbookDropdownPosition.left}px`,
+                        minWidth: '200px',
+                        maxWidth: '300px',
+                        zIndex: 1000
+                      }}
+                    >
                       {worldBooks.map(book => (
                           <div
                               key={book.name}
@@ -794,7 +868,7 @@ const WorldBook = () => {
                                 onClick={(e) => e.stopPropagation()}
                                 onChange={(e) => {
                                   e.stopPropagation();
-                                  handleEntryUpdate('position', parseInt(e.target.value));
+                                  handleEntryQuickUpdate(entry, 'position', parseInt(e.target.value));
                                 }}
                               >
                                 {[0, 1, 2, 3, 4, 5].map(pos => {
@@ -813,7 +887,8 @@ const WorldBook = () => {
                                 title={isEnabled ? '已启用' : '已禁用'}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleEntryUpdate('disable', !isEnabled);
+                                  // ✅ 直接更新条目，使用 entry 而不是 currentEntry
+                                  handleEntryQuickUpdate(entry, 'disable', !isEnabled);
                                 }}
                               />
                             </div>
@@ -871,7 +946,8 @@ const WorldBook = () => {
 
         {/* 编辑面板遮罩层 */}
         <div className={`edit-panel-overlay ${showEditPanel ? 'open' : ''}`}
-             onClick={() => setShowEditPanel(false)}/>
+             /* ✅ 移除 onClick，允许点击穿透到下层元素（动态表格等） */
+        />
 
         {/* 编辑面板 */}
         {showEditPanel && localEntry && (
@@ -879,7 +955,11 @@ const WorldBook = () => {
               {/* 头部 */}
               <div className="edit-panel-header">
                 <h2>编辑条目 - UID: {localEntry.uid} {isSaving && <span className="saving-indicator">💾 保存中...</span>}</h2>
-                <button className="close-btn" onClick={() => setShowEditPanel(false)}>
+                <button className="close-btn" onClick={() => {
+                  setShowEditPanel(false);
+                  setLocalEntry(null); // ✅ 清空本地状态
+                  setCurrentEntry(null); // ✅ 清空当前条目
+                }}>
                   ✕
                 </button>
               </div>
@@ -1183,12 +1263,12 @@ const WorldBook = () => {
 
                                   {activeTriggerStrategy === 'condition' && (
                                       <div className="condition-config">
-                                        <div className="form-group compact">
-                                          <label className="form-label">变量A</label>
-                                          <input
-                                              type="text"
+                                        {/* 逻辑运算符选择 */}
+                                        <div className="form-group compact" style={{marginBottom: '8px'}}>
+                                          <label className="form-label">逻辑关系</label>
+                                          <select
                                               className="form-input"
-                                              value={currentEntry.trigger_config?.triggers?.condition?.[1]?.variable_a || ''}
+                                              value={currentEntry.trigger_config?.triggers?.condition?.[1]?.logic || 'AND'}
                                               onChange={(e) => {
                                                 const updatedTriggerConfig = {
                                                   ...currentEntry.trigger_config,
@@ -1198,74 +1278,214 @@ const WorldBook = () => {
                                                       true,
                                                       {
                                                         ...currentEntry.trigger_config?.triggers?.condition?.[1],
-                                                        variable_a: e.target.value
+                                                        logic: e.target.value
                                                       }
                                                     ]
                                                   }
                                                 };
-                                                handleEntryUpdate('trigger_config', updatedTriggerConfig);
+                                                handleLocalEntryChange('trigger_config', updatedTriggerConfig);
                                               }}
-                                                />
-                                                </div>
+                                          >
+                                            <option value="AND">且 (AND)</option>
+                                            <option value="OR">或 (OR)</option>
+                                            <option value="NOT_A">非 A (NOT)</option>
+                                            <option value="NOT_B">非 B (NOT)</option>
+                                            <option value="XOR">异或 (XOR)</option>
+                                          </select>
+                                        </div>
 
-                                                <div className="form-group compact">
-                                                <label className="form-label">运算符</label>
-                                                <select
-                                                className="form-input"
-                                                value={currentEntry.trigger_config?.triggers?.condition?.[1]?.operator || '='}
-                                              onChange={(e) => {
-                                                const updatedTriggerConfig = {
-                                                  ...currentEntry.trigger_config,
-                                                  triggers: {
-                                                    ...currentEntry.trigger_config?.triggers,
-                                                    condition: [
-                                                      true,
-                                                      {
-                                                        ...currentEntry.trigger_config?.triggers?.condition?.[1],
-                                                        operator: e.target.value
-                                                      }
-                                                    ]
-                                                  }
-                                                };
-                                                handleEntryUpdate('trigger_config', updatedTriggerConfig);
-                                              }}
-                                                >
-                                                <option value="等于">等于</option>
-                                                <option value="大于">大于</option>
-                                                <option value="小于">小于</option>
-                                                <option value="不小于">不小于</option>
-                                                <option value="不大于">不大于</option>
-                                                <option value="不等于">不等于</option>
-                                                <option value="包括">包括</option>
-                                                </select>
-                                                </div>
-
-                                                <div className="form-group compact">
-                                                <label className="form-label">变量B</label>
-                                                <input
+                                        {/* 条件 A */}
+                                        <div className="condition-block">
+                                          <div className="condition-header">
+                                            <span className="condition-label">条件 A</span>
+                                          </div>
+                                          <div className="condition-fields">
+                                            <input
                                                 type="text"
                                                 className="form-input"
+                                                placeholder="变量/值 A"
+                                                value={currentEntry.trigger_config?.triggers?.condition?.[1]?.variable_a || ''}
+                                                onChange={(e) => {
+                                                  const updatedTriggerConfig = {
+                                                    ...currentEntry.trigger_config,
+                                                    triggers: {
+                                                      ...currentEntry.trigger_config?.triggers,
+                                                      condition: [
+                                                        true,
+                                                        {
+                                                          ...currentEntry.trigger_config?.triggers?.condition?.[1],
+                                                          variable_a: e.target.value
+                                                        }
+                                                      ]
+                                                    }
+                                                  };
+                                                  handleLocalEntryChange('trigger_config', updatedTriggerConfig);
+                                                }}
+                                            />
+                                            <select
+                                                className="form-input"
+                                                value={currentEntry.trigger_config?.triggers?.condition?.[1]?.operator_a || '='}
+                                                onChange={(e) => {
+                                                  const updatedTriggerConfig = {
+                                                    ...currentEntry.trigger_config,
+                                                    triggers: {
+                                                      ...currentEntry.trigger_config?.triggers,
+                                                      condition: [
+                                                        true,
+                                                        {
+                                                          ...currentEntry.trigger_config?.triggers?.condition?.[1],
+                                                          operator_a: e.target.value
+                                                        }
+                                                      ]
+                                                    }
+                                                  };
+                                                  handleLocalEntryChange('trigger_config', updatedTriggerConfig);
+                                                }}
+                                            >
+                                              <option value="=">等于</option>
+                                              <option value=">">大于</option>
+                                              <option value="<">小于</option>
+                                              <option value=">=">不小于</option>
+                                              <option value="<=">不大于</option>
+                                              <option value="!=">不等于</option>
+                                              <option value="contains">包含</option>
+                                            </select>
+                                            <input
+                                                type="text"
+                                                className="form-input"
+                                                placeholder="比较值"
+                                                value={currentEntry.trigger_config?.triggers?.condition?.[1]?.value_a || ''}
+                                                onChange={(e) => {
+                                                  const updatedTriggerConfig = {
+                                                    ...currentEntry.trigger_config,
+                                                    triggers: {
+                                                      ...currentEntry.trigger_config?.triggers,
+                                                      condition: [
+                                                        true,
+                                                        {
+                                                          ...currentEntry.trigger_config?.triggers?.condition?.[1],
+                                                          value_a: e.target.value
+                                                        }
+                                                      ]
+                                                    }
+                                                  };
+                                                  handleLocalEntryChange('trigger_config', updatedTriggerConfig);
+                                                }}
+                                            />
+                                          </div>
+                                        </div>
+
+                                        {/* 条件 B */}
+                                        <div className="condition-block">
+                                          <div className="condition-header">
+                                            <span className="condition-label">条件 B</span>
+                                          </div>
+                                          <div className="condition-fields">
+                                            <input
+                                                type="text"
+                                                className="form-input"
+                                                placeholder="变量/值 A"
                                                 value={currentEntry.trigger_config?.triggers?.condition?.[1]?.variable_b || ''}
-                                              onChange={(e) => {
-                                                const updatedTriggerConfig = {
-                                                  ...currentEntry.trigger_config,
-                                                  triggers: {
-                                                    ...currentEntry.trigger_config?.triggers,
-                                                    condition: [
-                                                      true,
-                                                      {
-                                                        ...currentEntry.trigger_config?.triggers?.condition?.[1],
-                                                        variable_b: e.target.value
-                                                      }
-                                                    ]
-                                                  }
-                                                };
-                                                handleEntryUpdate('trigger_config', updatedTriggerConfig);
-                                              }}
-                                                />
-                                                </div>
-                                                </div>
-                                                )}
+                                                onChange={(e) => {
+                                                  const updatedTriggerConfig = {
+                                                    ...currentEntry.trigger_config,
+                                                    triggers: {
+                                                      ...currentEntry.trigger_config?.triggers,
+                                                      condition: [
+                                                        true,
+                                                        {
+                                                          ...currentEntry.trigger_config?.triggers?.condition?.[1],
+                                                          variable_b: e.target.value
+                                                        }
+                                                      ]
+                                                    }
+                                                  };
+                                                  handleLocalEntryChange('trigger_config', updatedTriggerConfig);
+                                                }}
+                                            />
+                                            <select
+                                                className="form-input"
+                                                value={currentEntry.trigger_config?.triggers?.condition?.[1]?.operator_b || '='}
+                                                onChange={(e) => {
+                                                  const updatedTriggerConfig = {
+                                                    ...currentEntry.trigger_config,
+                                                    triggers: {
+                                                      ...currentEntry.trigger_config?.triggers,
+                                                      condition: [
+                                                        true,
+                                                        {
+                                                          ...currentEntry.trigger_config?.triggers?.condition?.[1],
+                                                          operator_b: e.target.value
+                                                        }
+                                                      ]
+                                                    }
+                                                  };
+                                                  handleLocalEntryChange('trigger_config', updatedTriggerConfig);
+                                                }}
+                                            >
+                                              <option value="=">等于</option>
+                                              <option value=">">大于</option>
+                                              <option value="<">小于</option>
+                                              <option value=">=">不小于</option>
+                                              <option value="<=">不大于</option>
+                                              <option value="!=">不等于</option>
+                                              <option value="contains">包含</option>
+                                            </select>
+                                            <input
+                                                type="text"
+                                                className="form-input"
+                                                placeholder="比较值"
+                                                value={currentEntry.trigger_config?.triggers?.condition?.[1]?.value_b || ''}
+                                                onChange={(e) => {
+                                                  const updatedTriggerConfig = {
+                                                    ...currentEntry.trigger_config,
+                                                    triggers: {
+                                                      ...currentEntry.trigger_config?.triggers,
+                                                      condition: [
+                                                        true,
+                                                        {
+                                                          ...currentEntry.trigger_config?.triggers?.condition?.[1],
+                                                          value_b: e.target.value
+                                                        }
+                                                      ]
+                                                    }
+                                                  };
+                                                  handleLocalEntryChange('trigger_config', updatedTriggerConfig);
+                                                }}
+                                            />
+                                          </div>
+                                        </div>
+
+                                        {/* 条件预览 */}
+                                        <div className="condition-preview">
+                                          <span className="preview-label">预览：</span>
+                                          <code className="preview-code">
+                                            {(() => {
+                                              const config = currentEntry.trigger_config?.triggers?.condition?.[1] || {};
+                                              const logic = config.logic || 'AND';
+                                              const condA = `${config.variable_a || '?'} ${config.operator_a || '='} ${config.value_a || '?'}`;
+                                              const condB = `${config.variable_b || '?'} ${config.operator_b || '='} ${config.value_b || '?'}`;
+                                              
+                                              const logicSymbols = {
+                                                'AND': '∧',
+                                                'OR': '∨',
+                                                'NOT_A': '¬',
+                                                'NOT_B': '¬',
+                                                'XOR': '⊕'
+                                              };
+                                              
+                                              if (logic === 'NOT_A') {
+                                                return `¬(${condA})`;
+                                              } else if (logic === 'NOT_B') {
+                                                return `¬(${condB})`;
+                                              } else {
+                                                return `(${condA}) ${logicSymbols[logic]} (${condB})`;
+                                              }
+                                            })()}
+                                          </code>
+                                        </div>
+                                      </div>
+                                  )}
                                         </div>
                                       </div>
                                     </div>
@@ -1286,13 +1506,21 @@ const WorldBook = () => {
                                 <div style={{flex: 1}}/>
                                 <button
                                     className="btn"
-                                    onClick={() => setShowEditPanel(false)}
+                                    onClick={() => {
+                                      setShowEditPanel(false);
+                                      setLocalEntry(null); // ✅ 清空本地状态
+                                      setCurrentEntry(null); // ✅ 清空当前条目
+                                    }}
                                 >
                                   取消
                                 </button>
                                 <button
                                     className="btn btn-primary"
-                                    onClick={() => setShowEditPanel(false)}
+                                    onClick={() => {
+                                      setShowEditPanel(false);
+                                      setLocalEntry(null); // ✅ 清空本地状态
+                                      setCurrentEntry(null); // ✅ 清空当前条目
+                                    }}
                                 >
                                   保存并关闭
                                 </button>

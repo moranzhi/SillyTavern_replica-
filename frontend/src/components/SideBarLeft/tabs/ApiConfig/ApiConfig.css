@@ -281,7 +281,7 @@ textarea.form-control {
   font-size: 0.9rem;
   box-shadow: var(--shadow-xl);
   animation: slideIn 0.3s ease-out;
-  z-index: 1000;
+  z-index: var(--z-toast-item); /* ✅ 通知层 - Toast 项 */
 }
 
 .notification-success {
@@ -326,7 +326,7 @@ textarea.form-control {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal-overlay); /* ✅ 弹窗层 - 遮罩 */
   animation: fadeIn 0.2s ease-out;
 }
 

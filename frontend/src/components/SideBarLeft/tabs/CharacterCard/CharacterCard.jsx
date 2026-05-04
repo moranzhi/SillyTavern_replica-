@@ -6,7 +6,7 @@ import useWorldBookStore from '../../../../Store/SideBarLeft/WorldBookSlice'; //
 import './CharacterCard.css';
 
 // 优化的角色卡片项组件 - 使用 memo 和 useCallback
-const CharacterItem = memo(({ character, isSelected, onSelect }) => {
+const CharacterItem = memo(({ character, isSelected, onSelect, showImages }) => {
   const handleImageError = useCallback((e) => {
     e.target.style.display = 'none';
     e.target.nextSibling.style.display = 'flex';
@@ -25,7 +25,7 @@ const CharacterItem = memo(({ character, isSelected, onSelect }) => {
 
   return (
     <div 
-      className={`character-item ${isSelected ? 'selected' : ''}`}
+      className={`character-item ${isSelected ? 'selected' : ''} ${!showImages ? 'no-image' : ''}`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       role="button"
@@ -66,7 +66,8 @@ const CharacterItem = memo(({ character, isSelected, onSelect }) => {
 }, (prevProps, nextProps) => {
   // 自定义比较函数，只在必要时重新渲染
   return prevProps.character.id === nextProps.character.id && 
-         prevProps.isSelected === nextProps.isSelected;
+         prevProps.isSelected === nextProps.isSelected &&
+         prevProps.showImages === nextProps.showImages;
 });
 
 CharacterItem.displayName = 'CharacterItem';
@@ -108,6 +109,7 @@ const CharacterCard = () => {
   const { worldBooks, fetchWorldBooks } = useWorldBookStore();
 
   const [exportFormat, setExportFormat] = useState('png'); // 导出格式: 'png' 或 'json'
+  const [showImages, setShowImages] = useState(true); // ✅ 是否显示图片
   const fileInputRef = useRef(null);
   const clickTimeoutRef = useRef(null);
 
@@ -187,6 +189,27 @@ const CharacterCard = () => {
     const name = prompt('请输入角色名称:');
     if (!name) return;
 
+    // ✅ 询问历史记录模式
+    const historyMode = prompt(
+      '请选择历史记录模式:\n' +
+      '1. 全量模式（保留所有消息）\n' +
+      '2. 总结模式（定期总结历史）\n' +
+      '3. RAG模式（需要API配置，选择后不可取消）\n\n' +
+      '请输入数字 (1/2/3):'
+    );
+    
+    let mode = 'full';
+    if (historyMode === '2') mode = 'summary';
+    else if (historyMode === '3') mode = 'rag';
+    
+    if (mode === 'rag') {
+      const confirm = window.confirm(
+        '⚠️ RAG模式需要配置API，且选择后不可取消。\n' +
+        '是否继续？'
+      );
+      if (!confirm) return;
+    }
+
     try {
       const { createCharacter } = useCharacterStore.getState();
       await createCharacter({
@@ -197,7 +220,8 @@ const CharacterCard = () => {
         first_mes: '',
         mes_example: '',
         categories: [],
-        tags: []  // ✅ 使用标签数组
+        tags: [],
+        historyMode: mode  // ✅ 添加历史记录模式
       });
     } catch (err) {
       console.error('创建失败:', err);
@@ -264,6 +288,62 @@ const CharacterCard = () => {
     } catch (err) {
       console.error('导出失败:', err);
       alert('导出失败: ' + err.message);
+    }
+  };
+
+  // ✅ 复制角色
+  const handleDuplicate = async (character) => {
+    if (!character) return;
+    
+    const newName = prompt(`复制角色 "${character.name}"\n请输入新角色名称:`, `${character.name} - 副本`);
+    if (!newName) return;
+    
+    // ✅ 询问历史记录模式
+    const historyMode = prompt(
+      '请选择历史记录模式:\n' +
+      '1. 全量模式（保留所有消息）\n' +
+      '2. 总结模式（定期总结历史）\n' +
+      '3. RAG模式（需要API配置，选择后不可取消）\n\n' +
+      '请输入数字 (1/2/3):'
+    );
+    
+    let mode = 'full';
+    if (historyMode === '2') mode = 'summary';
+    else if (historyMode === '3') mode = 'rag';
+    
+    if (mode === 'rag') {
+      const confirm = window.confirm(
+        '⚠️ RAG模式需要配置API，且选择后不可取消。\n' +
+        '是否继续？'
+      );
+      if (!confirm) return;
+    }
+    
+    try {
+      const { createCharacter } = useCharacterStore.getState();
+      
+      // 复制角色数据（排除聊天记录）
+      await createCharacter({
+        name: newName,
+        description: character.description || '',
+        personality: character.personality || '',
+        scenario: character.scenario || '',
+        first_mes: character.first_mes || '',
+        mes_example: character.mes_example || '',
+        categories: character.categories || [],
+        tags: character.tags || [],
+        worldInfoId: character.worldInfoId || null,
+        tableHeaders: character.tableHeaders || [],
+        tableDefaults: character.tableDefaults || {},
+        tableMaintenancePrompt: character.tableMaintenancePrompt || null,
+        imageGenerationPrompt: character.imageGenerationPrompt || null,
+        historyMode: mode  // ✅ 使用新选择的历史记录模式
+      });
+      
+      console.log(`[CharacterCard] 角色已复制: ${character.name} -> ${newName}`);
+    } catch (err) {
+      console.error('复制失败:', err);
+      alert('复制失败: ' + err.message);
     }
   };
 
@@ -359,6 +439,14 @@ const CharacterCard = () => {
       <div className="tab-actions">
         <button className="action-btn" onClick={handleCreate}>+ 新建</button>
         <button className="action-btn" onClick={triggerImport}>📥 导入</button>
+        {/* ✅ 切换图片显示 */}
+        <button 
+          className={`action-btn ${showImages ? '' : 'active'}`} 
+          onClick={() => setShowImages(!showImages)}
+          title={showImages ? '隐藏图片' : '显示图片'}
+        >
+          {showImages ? '🖼️' : '🚫'}
+        </button>
         <input
           ref={fileInputRef}
           type="file"
@@ -495,6 +583,14 @@ const CharacterCard = () => {
                   <option value="png">🖼️ PNG</option>
                   <option value="json">📄 JSON</option>
                 </select>
+                {/* ✅ 复制角色按钮 */}
+                <button 
+                  className="toolbar-btn duplicate" 
+                  onClick={() => handleDuplicate(selectedCharacter)} 
+                  title="复制角色"
+                >
+                  📋
+                </button>
                 <button className="toolbar-btn export" onClick={() => handleExport(selectedCharacter.name, exportFormat)} title="导出角色卡">
                   📤
                 </button>
@@ -613,7 +709,7 @@ const CharacterCard = () => {
                 value={editForm.worldInfoId || ''}
                 onChange={(e) => handleFormChange('worldInfoId', e.target.value || null)}
               >
-                <option value="">不绑定</option>
+                <option key="none" value="">不绑定</option>
                 {worldBooks.map(book => (
                   <option key={book.id} value={book.id}>
                     {book.name}
@@ -622,6 +718,97 @@ const CharacterCard = () => {
               </select>
               <small className="form-hint">💡 选择后，该角色将自动加载绑定的世界书内容</small>
             </div>
+            
+            {/* ✅ 历史记录总结设置 */}
+            <div className="form-group">
+              <label>历史记录模式</label>
+              <select
+                value={editForm.historyMode || 'full'}
+                onChange={(e) => handleFormChange('historyMode', e.target.value)}
+              >
+                <option value="full">全量模式（保留所有消息）</option>
+                <option value="summary">总结模式（定期总结历史）</option>
+                <option value="rag" disabled={editForm.historyMode === 'rag'}>
+                  RAG模式（需要API配置，选择后不可取消）
+                </option>
+              </select>
+              <small className="form-hint">
+                 全量模式：保留所有消息 | 总结模式：自动总结旧消息 | RAG模式：向量检索（需配置API）
+              </small>
+            </div>
+            
+            {/* ✅ 总结配置（仅在summary模式下显示） */}
+            {(editForm.historyMode === 'summary' || editForm.summaryConfig) && (
+              <div className="form-group">
+                <label>总结配置</label>
+                <div className="summary-config-grid">
+                  <div className="summary-config-item">
+                    <label>总结间隔（条）</label>
+                    <input
+                      type="number"
+                      min="2"
+                      value={editForm.summaryConfig?.interval || 10}
+                      onChange={(e) => {
+                        const config = editForm.summaryConfig || {};
+                        handleFormChange('summaryConfig', {
+                          ...config,
+                          interval: Number(e.target.value)
+                        });
+                      }}
+                    />
+                  </div>
+                  <div className="summary-config-item">
+                    <label>保留最近楼层</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={editForm.summaryConfig?.recentFloorsToKeep || 5}
+                      onChange={(e) => {
+                        const config = editForm.summaryConfig || {};
+                        handleFormChange('summaryConfig', {
+                          ...config,
+                          recentFloorsToKeep: Number(e.target.value)
+                        });
+                      }}
+                    />
+                  </div>
+                  <div className="summary-config-item full-width">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={editForm.summaryConfig?.includeUserInput !== false}
+                        onChange={(e) => {
+                          const config = editForm.summaryConfig || {};
+                          handleFormChange('summaryConfig', {
+                            ...config,
+                            includeUserInput: e.target.checked
+                          });
+                        }}
+                      />
+                      总结时包含用户输入
+                    </label>
+                  </div>
+                  <div className="summary-config-item full-width">
+                    <label>总结提示词</label>
+                    <textarea
+                      value={editForm.summaryConfig?.summaryPrompt || '请总结以下对话内容，保留关键信息和上下文。'}
+                      onChange={(e) => {
+                        const config = editForm.summaryConfig || {};
+                        handleFormChange('summaryConfig', {
+                          ...config,
+                          summaryPrompt: e.target.value
+                        });
+                      }}
+                      rows={3}
+                      placeholder="请输入总结提示词"
+                    />
+                  </div>
+                </div>
+                <small className="form-hint">
+                  💡 总结间隔：AI回复达到此数量时触发总结 | 保留楼层：最近X条不总结
+                </small>
+              </div>
+            )}
             
             <div className="form-group">
               <label>动态表格数据 (SillyTavern 关键字机制)</label>
@@ -679,6 +866,7 @@ const CharacterCard = () => {
                   character={char}
                   isSelected={selectedCharacter?.id === char.id}
                   onSelect={handleSelectCharacter}
+                  showImages={showImages}
                 />
               ))
             )}
@@ -712,10 +900,10 @@ const CharacterCard = () => {
                 value={pageSize}
                 onChange={(e) => setPageSize(Number(e.target.value))} // ✅ 使用 store 方法
               >
-                <option value={8}>8条/页</option>
-                <option value={12}>12条/页</option>
-                <option value={20}>20条/页</option>
-                <option value={50}>50条/页</option>
+                <option key="8" value={8}>8条/页</option>
+                <option key="12" value={12}>12条/页</option>
+                <option key="20" value={20}>20条/页</option>
+                <option key="50" value={50}>50条/页</option>
               </select>
             </div>
           )}

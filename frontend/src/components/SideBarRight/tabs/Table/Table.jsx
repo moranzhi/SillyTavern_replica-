@@ -5,66 +5,68 @@ import './Table.css';
 const Table = () => {
   // ✅ 从 Zustand store 获取状态和方法
   const { 
-    tags,
+    tableHeaders,
+    tableDefaults,
     isLoading,
     currentRole,
     currentChat,
     loadTags,
-    updateTags,
-    addTag,
-    deleteTag,
-    moveLeft,
-    moveRight,
-    editTag,
-    refresh
+    refresh,
+    updateTableData  // ✅ 新增：保存方法
   } = useTableStore();
 
-  // 本地 UI 状态（不需要持久化）
-  const [editingIndex, setEditingIndex] = useState(null);
-  const [editValue, setEditValue] = useState('');
-  const [newTagInput, setNewTagInput] = useState('');
+  // 本地编辑状态
+  const [editingValues, setEditingValues] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
 
   // 监听角色/聊天变化，自动加载数据
   useEffect(() => {
     if (currentRole) {
       loadTags(currentRole, currentChat);
+      setEditingValues({}); // 重置编辑状态
     }
   }, [currentRole, currentChat, loadTags]);
 
-  // 开始编辑标签
-  const handleStartEdit = (index, value) => {
-    setEditingIndex(index);
-    setEditValue(value);
+  // ✅ 处理值变化
+  const handleValueChange = (key, value) => {
+    setEditingValues(prev => ({
+      ...prev,
+      [key]: value
+    }));
   };
 
-  // 保存编辑
-  const handleSaveEdit = () => {
-    if (editingIndex === null) return;
+  // ✅ 保存单个字段（失焦时自动保存）
+  const handleBlur = async (key) => {
+    const newValue = editingValues[key];
+    if (newValue === undefined || newValue === tableDefaults[key]) {
+      return; // 没有变化，不保存
+    }
+
+    setIsSaving(true);
     
-    editTag(editingIndex, editValue);
-    setEditingIndex(null);
-    setEditValue('');
+    // 更新 tableDefaults
+    const newTableDefaults = {
+      ...tableDefaults,
+      [key]: newValue
+    };
+
+    await updateTableData({ tableDefaults: newTableDefaults });
+    
+    // 清除编辑状态
+    setEditingValues(prev => {
+      const newState = { ...prev };
+      delete newState[key];
+      return newState;
+    });
+    
+    setIsSaving(false);
   };
 
-  // 取消编辑
-  const handleCancelEdit = () => {
-    setEditingIndex(null);
-    setEditValue('');
-  };
-
-  // 添加新标签（支持批量输入）
-  const handleAddTag = () => {
-    const input = newTagInput.trim();
-    if (!input) return;
-
-    // 智能分割：支持空格、逗号、分号作为分隔符
-    const newTagsList = input
-      .split(/[\s,;，；]+/)
-      .filter(tag => tag.trim() !== '')
-      .map(tag => tag.trim());
-
-    addTag(newTagsList);
-    setNewTagInput('');
+  // ✅ 按 Enter 键保存
+  const handleKeyDown = (e, key) => {
+    if (e.key === 'Enter') {
+      e.target.blur(); // 触发 blur 事件
+    }
   };
 
   // 如果没有角色，显示提示
@@ -82,116 +84,69 @@ const Table = () => {
     );
   }
 
+  // ✅ 如果有动态表格数据，显示键值对表格
+  if (tableHeaders.length > 0) {
+    return (
+      <div className="table-panel">
+        <div className="tab-header">
+          <span className="title-text">动态表格</span>
+          <div className="header-actions">
+            <span className="table-info">
+              {tableHeaders.length} 个字段 {isSaving && '💾'}
+            </span>
+            <button 
+              className="refresh-btn"
+              onClick={refresh}
+              disabled={isLoading || isSaving}
+              title="刷新数据"
+            >
+              {isLoading ? '⏳' : '🔄'}
+            </button>
+          </div>
+        </div>
+
+        <div className="table-container">
+          {/* ✅ 动态表格 - 可编辑的键值对展示 */}
+          <div className="dynamic-table">
+            {tableHeaders.map((header, index) => {
+              const currentValue = editingValues[header] !== undefined 
+                ? editingValues[header] 
+                : (tableDefaults[header] !== undefined ? tableDefaults[header] : '');
+              
+              return (
+                <div key={index} className="table-row">
+                  <div className="table-key">
+                    {header}
+                  </div>
+                  <div className="table-value">
+                    <input
+                      type="text"
+                      className="table-input"
+                      value={currentValue}
+                      onChange={(e) => handleValueChange(header, e.target.value)}
+                      onBlur={() => handleBlur(header)}
+                      onKeyDown={(e) => handleKeyDown(e, header)}
+                      placeholder="输入值..."
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ✅ 否则显示空状态
   return (
     <div className="table-panel">
       <div className="tab-header">
         <span className="title-text">动态表格</span>
-        <div className="header-actions">
-          <span className="table-info">
-            {tags.length} 个标签
-          </span>
-          <button 
-            className="refresh-btn"
-            onClick={refresh}
-            disabled={isLoading}
-            title="刷新数据"
-          >
-            {isLoading ? '⏳' : '🔄'}
-          </button>
-        </div>
       </div>
-
-      <div className="table-container">
-        {/* 标签列表 */}
-        <div className="tags-container">
-          {tags.length === 0 ? (
-            <div className="no-tags-hint">
-              暂无标签，请在下方添加
-            </div>
-          ) : (
-            tags.map((tag, index) => (
-              <div 
-                key={index} 
-                className={`tag-item ${editingIndex === index ? 'editing' : ''}`}
-              >
-                {editingIndex === index ? (
-                  // 编辑模式
-                  <div className="tag-edit-container">
-                    <input
-                      type="text"
-                      className="tag-edit-input"
-                      value={editValue}
-                      onChange={(e) => setEditValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveEdit();
-                        if (e.key === 'Escape') handleCancelEdit();
-                      }}
-                      onBlur={handleSaveEdit}
-                      autoFocus
-                    />
-                  </div>
-                ) : (
-                  // 显示模式
-                  <>
-                    <span 
-                      className="tag-text"
-                      onDoubleClick={() => handleStartEdit(index, tag)}
-                      title="双击编辑"
-                    >
-                      {tag}
-                    </span>
-                    <div className="tag-actions">
-                      <button 
-                        className="tag-action-btn move-left"
-                        onClick={() => moveLeft(index)}
-                        disabled={index === 0}
-                        title="左移"
-                      >
-                        ◀
-                      </button>
-                      <button 
-                        className="tag-action-btn move-right"
-                        onClick={() => moveRight(index)}
-                        disabled={index === tags.length - 1}
-                        title="右移"
-                      >
-                        ▶
-                      </button>
-                      <button 
-                        className="tag-action-btn delete"
-                        onClick={() => deleteTag(index)}
-                        title="删除"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* 添加新标签输入框 */}
-        <div className="add-tag-container">
-          <input
-            type="text"
-            className="add-tag-input"
-            placeholder="输入标签（支持空格/逗号分隔多个）..."
-            value={newTagInput}
-            onChange={(e) => setNewTagInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleAddTag();
-            }}
-          />
-          <button 
-            className="add-tag-btn"
-            onClick={handleAddTag}
-            disabled={!newTagInput.trim()}
-          >
-            + 添加
-          </button>
-        </div>
+      <div className="empty-table">
+        <p>📊</p>
+        <p>该角色没有动态表格数据</p>
       </div>
     </div>
   );

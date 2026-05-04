@@ -272,7 +272,7 @@
   right: 0;
   background-color: var(--color-bg-primary); /* 跟随主题 */
   padding: var(--spacing-md) var(--spacing-lg);
-  z-index: 10;
+  z-index: var(--z-divider); /* ✅ 基础层 - 分割线层级 */
   border-top: 1px solid var(--color-border-light);
 }
 
@@ -335,7 +335,7 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
   padding: var(--spacing-sm);
   min-width: 220px;
-  z-index: 100;
+  z-index: var(--z-dropdown-menu); /* ✅ 组件层 - 下拉菜单 */
   backdrop-filter: blur(10px);
 }
 
@@ -579,7 +579,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--z-modal-overlay); /* ✅ 弹窗层 - 遮罩 */
 }
 
 .chat-selector-modal {

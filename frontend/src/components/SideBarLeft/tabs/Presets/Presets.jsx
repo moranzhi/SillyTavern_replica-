@@ -24,6 +24,7 @@ const PresetPanel = () => {
     addComponent,
     removeComponent,
     moveComponent,
+    saveComponentOrder,
     setCurrentPage,
     setPageSize,
     getCurrentPagePresets,
@@ -44,11 +45,18 @@ const PresetPanel = () => {
   // 组件编辑状态
   const [editingComponentIndex, setEditingComponentIndex] = useState(-1);
   const [editComponentContent, setEditComponentContent] = useState('');
+  const [editComponentRole, setEditComponentRole] = useState(0); // 0=system, 1=user, 2=ai
   const [isEditing, setIsEditing] = useState(false);
 
   // 拖拽状态
   const [draggedItem, setDraggedItem] = useState(null);
   const [dragOverItem, setDragOverItem] = useState(null);
+  
+  // 下拉菜单位置
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, right: 0 });
+  
+  // ✅ 页码跳转输入
+  const [jumpPageInput, setJumpPageInput] = useState('');
   
   // 点击外部关闭下拉菜单
   useEffect(() => {
@@ -62,6 +70,20 @@ const PresetPanel = () => {
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
+  }, [showActionsMenu]);
+  
+  // 计算下拉菜单位置
+  useEffect(() => {
+    if (showActionsMenu) {
+      const dropdownElement = document.querySelector('.actions-dropdown');
+      if (dropdownElement) {
+        const rect = dropdownElement.getBoundingClientRect();
+        setDropdownPosition({
+          top: rect.bottom + 4,
+          right: window.innerWidth - rect.right
+        });
+      }
+    }
   }, [showActionsMenu]);
 
   // 计算分页数据
@@ -133,6 +155,116 @@ const PresetPanel = () => {
 
   // 加载预设列表 - 由 SideBarLeft 标签切换时触发
   // 注意：fetchPresets 已在 SideBarLeft.jsx 的 handleTabClick 中调用
+
+  // ✅ 处理页码跳转
+  const handleJumpToPage = () => {
+    if (!jumpPageInput) return;
+    
+    const pageNum = parseInt(jumpPageInput);
+    
+    // 验证页码范围
+    if (isNaN(pageNum) || pageNum < 1 || pageNum > totalPages) {
+      alert(`请输入 1 到 ${totalPages} 之间的页码`);
+      setJumpPageInput('');
+      return;
+    }
+    
+    setCurrentPage(pageNum);
+    setJumpPageInput('');
+    fetchPresets();
+  };
+
+  // 创建空预设
+  const handleCreateEmptyPreset = () => {
+    setNewPresetName('');
+    setShowSaveDialog(true);
+  };
+
+  // 保存当前预设（覆盖现有预设）
+  const handleSaveCurrentPreset = async () => {
+    if (!selectedPreset) {
+      alert('请先选择一个预设');
+      return;
+    }
+    
+    try {
+      // 构建预设数据 - 使用内部专有结构
+      const presetData = {
+        // GenerationPreset 部分 - 采样参数
+        id: selectedPreset,
+        name: presets.find(p => p.id === selectedPreset)?.name || selectedPreset,
+        temperature: parameters.temperature,
+        topP: parameters.top_p,
+        topK: parameters.top_k,
+        frequencyPenalty: parameters.frequency_penalty,
+        presencePenalty: parameters.presence_penalty,
+        maxLength: parameters.max_tokens,
+        isDefault: false,
+        
+        // PromptPresetView 部分 - prompt组件列表
+        characterId: 'global',
+        entries: promptComponents.map((component, index) => ({
+          identifier: component.identifier,
+          name: component.name,
+          enabled: component.enabled !== false,
+          content: component.content || '',
+          order: index,
+          role: component.role === 0 ? 'system' : component.role === 1 ? 'user' : 'ai',
+          tokenCount: component.content ? component.content.length : 0,
+          isSystemNode: component.marker || false
+        }))
+      };
+
+      // 发送到后端更新
+      const response = await fetch(`/api/presets/${selectedPreset}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(presetData)
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update preset');
+      }
+
+      alert('预设已保存！');
+    } catch (error) {
+      console.error('保存预设失败:', error);
+      alert('保存预设失败: ' + error.message);
+    }
+  };
+
+  // 删除预设
+  const handleDeletePreset = async (presetId) => {
+    if (!confirm(`确定要删除预设 "${presets.find(p => p.id === presetId)?.name}" 吗？`)) {
+      return;
+    }
+    
+    try {
+      const response = await fetch(`/api/presets/${presetId}`, {
+        method: 'DELETE'
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete preset');
+      }
+
+      // 如果删除的是当前选中的预设，清空选择
+      if (selectedPreset === presetId) {
+        setSelectedPreset('');
+      }
+
+      // 重新加载预设列表
+      setCurrentPage(1);
+      fetchPresets();
+      
+      alert('预设已删除！');
+    } catch (error) {
+      console.error('删除预设失败:', error);
+      alert('删除预设失败: ' + error.message);
+    }
+  };
 
   // 保存当前设置为预设
   const handleSavePreset = async () => {
@@ -398,11 +530,19 @@ const PresetPanel = () => {
   };
 
   // 放置
-  const handleDrop = (e, index) => {
+  const handleDrop = async (e, index) => {
     e.preventDefault();
     if (draggedItem === null || draggedItem === index) return;
 
     moveComponent(draggedItem, index);
+    
+    // ✅ 拖拽后保存排序到后端
+    try {
+      await saveComponentOrder();
+    } catch (error) {
+      console.error('Failed to save component order:', error);
+      alert('保存排序失败: ' + error.message);
+    }
 
     setDraggedItem(null);
     setDragOverItem(null);
@@ -448,34 +588,35 @@ const PresetPanel = () => {
             </button>
             
             {showActionsMenu && (
-              <div className="dropdown-menu">
+              <div 
+                className="dropdown-menu"
+                style={{
+                  top: `${dropdownPosition.top}px`,
+                  right: `${dropdownPosition.right}px`
+                }}
+              >
                 <button
                   className="dropdown-item"
-                  title="将当前的参数设置和组件配置保存为新的预设"
+                  title="创建一个全新的空白预设"
                   onClick={() => {
-                    setShowSaveDialog(true);
+                    handleCreateEmptyPreset();
                     setShowActionsMenu(false);
                   }}
                 >
-                  💾 保存为新预设
+                  ➕ 新建空预设
                 </button>
                 <button
                   className="dropdown-item"
                   disabled={!selectedPreset}
-                  title="修改当前选中预设的名称"
+                  title="保存当前的参数和组件配置到当前预设"
                   onClick={() => {
                     if (selectedPreset) {
-                      const preset = presets.find(p => p.id === selectedPreset);
-                      if (preset) {
-                        setEditPresetId(selectedPreset);
-                        setEditPresetName(preset.name);
-                        setShowEditDialog(true);
-                      }
+                      handleSaveCurrentPreset();
                     }
                     setShowActionsMenu(false);
                   }}
                 >
-                  ✏️ 编辑名称
+                  💾 保存当前预设
                 </button>
                 <button
                   className="dropdown-item"
@@ -485,7 +626,7 @@ const PresetPanel = () => {
                     setShowActionsMenu(false);
                   }}
                 >
-                  📥 导入预设
+                  📥 导入
                 </button>
                 <button
                   className="dropdown-item"
@@ -496,7 +637,20 @@ const PresetPanel = () => {
                     setShowActionsMenu(false);
                   }}
                 >
-                  📤 导出预设
+                  📤 导出
+                </button>
+                <button
+                  className="dropdown-item delete-item"
+                  disabled={!selectedPreset}
+                  title="删除当前选中的预设"
+                  onClick={() => {
+                    if (selectedPreset) {
+                      handleDeletePreset(selectedPreset);
+                    }
+                    setShowActionsMenu(false);
+                  }}
+                >
+                  🗑️ 删除
                 </button>
               </div>
             )}
@@ -561,6 +715,22 @@ const PresetPanel = () => {
             <button className="close-btn" onClick={handleCloseComponentView}>×</button>
           </div>
           <div className="dialog-content">
+            {/* ✅ 角色选择器 */}
+            {isEditing && (
+              <div className="component-role-selector">
+                <label className="role-label">角色：</label>
+                <select
+                  className="role-select"
+                  value={editComponentRole}
+                  onChange={(e) => setEditComponentRole(Number(e.target.value))}
+                >
+                  <option value={0}>System (系统)</option>
+                  <option value={1}>User (用户)</option>
+                  <option value={2}>AI (助手)</option>
+                </select>
+              </div>
+            )}
+            
             <textarea
               value={editComponentContent}
               onChange={(e) => setEditComponentContent(e.target.value)}
@@ -818,10 +988,8 @@ const PresetPanel = () => {
                 draggable={!component.marker}
                 onDragStart={(e) => handleDragStart(e, index)}
                 onDragEnd={handleDragEnd}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDrop={(e) => handleDrop(e, index)}
               >
                 <div className="component-header">
                   <div className="component-controls">
@@ -870,7 +1038,10 @@ const PresetPanel = () => {
           {/* 最后一个拖拽指示器 - 在列表末尾 */}
           <div
             className={`drag-indicator ${dragOverItem === promptComponents.length ? 'visible' : ''}`}
-            onDragOver={(e) => handleDragOver(e, promptComponents.length)}
+            onDragOver={(e) => {
+              e.preventDefault();
+              handleDragOver(e, promptComponents.length);
+            }}
             onDrop={(e) => handleDrop(e, promptComponents.length)}
           />
         </div>
@@ -888,6 +1059,31 @@ const PresetPanel = () => {
             >
               上一页
             </button>
+            
+            {/* ✅ 页码跳转输入框 */}
+            <div className="page-jump-container">
+              <input
+                type="number"
+                className="page-jump-input"
+                value={jumpPageInput}
+                onChange={(e) => setJumpPageInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleJumpToPage();
+                  }
+                }}
+                placeholder="页码"
+                min="1"
+                max={totalPages}
+              />
+              <button
+                className="pagination-btn btn-jump"
+                onClick={handleJumpToPage}
+                disabled={!jumpPageInput}
+              >
+                跳转
+              </button>
+            </div>
             
             <span className="pagination-info">
               第 {currentPage} / {totalPages} 页

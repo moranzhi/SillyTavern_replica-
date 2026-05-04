@@ -114,7 +114,7 @@ function App() {
               console.warn('[App] ⚠️ 没有可用的 API 配置文件，请先到 API 配置页面创建');
             }
           } else {
-            console.log('[App] ✅ API 配置已从缓存恢复');
+            // 从缓存恢复
           }
         } catch (err) {
           console.error('[App] ❌ API 配置加载失败:', err);

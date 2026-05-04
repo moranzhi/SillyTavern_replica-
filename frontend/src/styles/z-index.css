@@ -1,0 +1,39 @@
+/**
+ * Z-Index CSS 变量定义
+ * ====================
+ * 
+ * 在 CSS 文件中使用方式：
+ * z-index: var(--z-dropdown-menu);
+ * z-index: var(--z-modal-overlay);
+ */
+
+:root {
+  /* ==================== 基础层 (0-99) ==================== */
+  --z-background: 0;
+  --z-base-content: 1;
+  --z-divider: 10;
+  
+  /* ==================== 组件层 (100-999) ==================== */
+  --z-top-bar: 100;
+  --z-sidebar: 100;
+  --z-dropdown-menu: 1000;
+  --z-sort-panel: 1100;
+  --z-tooltip: 1200;
+  --z-chat-actions: 1000;
+  --z-character-preview: 1000;
+  
+  /* ==================== 弹窗层 (10000-19999) ==================== */
+  --z-modal-overlay: 10000;
+  --z-modal-backdrop: 10000; /* TopBar 面板遮罩 */
+  --z-modal-content: 10100;
+  --z-edit-panel-overlay: 10200;
+  --z-edit-panel-content: 10300;
+  
+  /* ==================== 通知层 (20000-29999) ==================== */
+  --z-toast-container: 20000;
+  --z-toast-item: 20100;
+  
+  /* ==================== 系统层 (30000+) ==================== */
+  --z-loading-spinner: 30000;
+  --z-error-boundary: 30100;
+}

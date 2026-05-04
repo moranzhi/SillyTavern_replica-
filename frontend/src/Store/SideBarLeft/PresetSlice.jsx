@@ -133,9 +133,6 @@ const usePresetStore = create(
       const response = await fetch(`/api/presets/${presetId}`);
       const presetData = await response.json();
 
-      // 记录原始数据用于调试
-      console.log('从后端获取的预设数据:', presetData);
-
       // 提取参数并更新状态，支持内部结构和SillyTavern结构
       const parameters = {
         temperature: presetData.temperature !== undefined ? presetData.temperature : 1.0,
@@ -157,9 +154,6 @@ const usePresetStore = create(
         seed: presetData.seed !== undefined ? presetData.seed : -1,
         n: presetData.n !== undefined ? presetData.n : 1
       };
-
-      // 记录映射后的参数用于调试
-      console.log('映射后的参数:', parameters);
 
       // 处理预设组件 - 支持内部结构和SillyTavern结构
       let components = [];
@@ -379,6 +373,41 @@ const usePresetStore = create(
     newComponents.splice(toIndex, 0, movedComponent);
     return { promptComponents: newComponents };
   }),
+  
+  // 保存组件排序到后端
+  saveComponentOrder: async () => {
+    const state = get();
+    if (!state.selectedPreset) {
+      console.warn('No preset selected, cannot save order');
+      return;
+    }
+    
+    try {
+      // 提取组件 identifier 列表，按当前顺序
+      const componentOrder = state.promptComponents.map(component => component.identifier);
+      
+      const response = await fetch(`/api/presets/${state.selectedPreset}/reorder`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          component_order: componentOrder
+        })
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to save component order');
+      }
+      
+      const result = await response.json();
+      console.log('Component order saved successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('Failed to save component order:', error);
+      throw error;
+    }
+  },
 
   // 获取当前预设的prompt_order
   getPromptOrder: () => {
@@ -428,27 +457,23 @@ const usePresetStore = create(
           console.error('[PresetStore] 恢复状态失败:', error);
           return;
         }
-        
-        if (state?.selectedPreset) {
-          console.log(`[PresetStore] 🔄 恢复上次选中的预设: ${state.selectedPreset}`);
-          // 异步加载预设详情
-          setTimeout(() => {
-            usePresetStore.getState().fetchPresets().then(() => {
-              // 加载完列表后，重新选择之前选中的预设以加载其详细配置
-              if (state.selectedPreset) {
-                usePresetStore.getState().setSelectedPreset(state.selectedPreset).catch(err => {
-                  console.error('[PresetStore] 加载预设详情失败:', err);
-                });
-              }
-            }).catch(err => {
-              console.error('[PresetStore] 加载预设列表失败:', err);
-            });
-          }, 0);
-        }
+        // 异步加载预设详情
+        setTimeout(() => {
+          usePresetStore.getState().fetchPresets().then(() => {
+            // 加载完列表后，重新选择之前选中的预设以加载其详细配置
+            if (state.selectedPreset) {
+              usePresetStore.getState().setSelectedPreset(state.selectedPreset).catch(err => {
+                console.error('[PresetStore] 加载预设详情失败:', err);
+              });
+            }
+          }).catch(err => {
+            console.error('[PresetStore] 加载预设列表失败:', err);
+          });
+        }, 0);
       };
     }
   }
-  ) // ✅ 闭合 persist(
+) // ✅ 闭合 persist(
 );
 
 export default usePresetStore;
