@@ -522,13 +522,20 @@
   color: var(--color-text-primary);
   font-size: 0.95rem;
   resize: none;
-  overflow-y: hidden;
+  overflow-y: auto;
   min-height: 36px;
   max-height: 300px;
   transition: all 0.15s ease;
   font-family: inherit;
   line-height: 1.6;
   display: block;
+  
+  /* ✅ 业界标准：使用 field-sizing 实现自适应高度 */
+  /* 支持此属性的浏览器会自动根据内容调整高度 */
+  field-sizing: content;
+  
+  /* ✅ 兼容性方案：为不支持 field-sizing 的浏览器提供回退 */
+  height: auto;
 }
 
 .message-input:focus {
@@ -717,6 +724,10 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: all var(--transition-fast);
+  position: relative; /* ✅ 为删除按钮定位 */
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
 }
 
 .chat-option:hover {
@@ -726,6 +737,31 @@
 
 .chat-option-content {
   cursor: pointer;
+  flex: 1; /* ✅ 占据剩余空间 */
+}
+
+/* ✅ 删除按钮样式 */
+.chat-delete-btn {
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  opacity: 0; /* 默认隐藏 */
+  transition: all var(--transition-fast);
+  color: var(--color-text-muted);
+}
+
+.chat-option:hover .chat-delete-btn {
+  opacity: 0.6; /* hover 时显示 */
+}
+
+.chat-delete-btn:hover {
+  opacity: 1 !important;
+  background: rgba(255, 77, 77, 0.15);
+  color: #ff4d4d;
+  transform: scale(1.1);
 }
 
 .chat-option-name {

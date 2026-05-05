@@ -1,8 +1,8 @@
 {
   "2026-05-05": {
-    "promptTokens": 2060,
-    "completionTokens": 519,
-    "totalTokens": 2579,
-    "count": 5
+    "promptTokens": 9475,
+    "completionTokens": 2059,
+    "totalTokens": 11534,
+    "count": 12
   }
 }

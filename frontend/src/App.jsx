@@ -76,7 +76,7 @@ function App() {
 
   // ✅ 应用启动时自动加载必要的配置数据
   useEffect(() => {
-    console.log('[App] 🚀 应用启动，开始加载默认配置...');
+    // console.log('[App] 🚀 应用启动，开始加载默认配置...');
     const startTime = Date.now();
     
     // 获取各个 Store 的方法
@@ -91,7 +91,7 @@ function App() {
       (async () => {
         try {
           await apiConfigStore.fetchProfiles();
-          console.log('[App] ✅ API 配置文件列表加载完成');
+          // console.log('[App] ✅ API 配置文件列表加载完成');
           
           // ✅ 如果有持久化的配置 ID，优先使用；否则加载第一个
           const persistedProfileId = apiConfigStore.currentProfileId;
@@ -99,7 +99,7 @@ function App() {
           
           if (persistedProfileId && !currentProfile) {
             // 有持久化 ID 但没有详情，加载详情
-            console.log(`[App] 🔄 恢复上次选中的配置: ${persistedProfileId}`);
+            // console.log(`[App] 🔄 恢复上次选中的配置: ${persistedProfileId}`);
             await apiConfigStore.fetchProfile(persistedProfileId);
             console.log('[App] ✅ API 配置详情加载完成');
           } else if (!currentProfile) {
@@ -107,17 +107,17 @@ function App() {
             const profiles = useApiConfigStore.getState().profiles;
             if (profiles.length > 0) {
               const firstProfile = profiles[0];
-              console.log(`[App] 📝 自动加载第一个配置文件: ${firstProfile.name}`);
+              // console.log(`[App] 📝 自动加载第一个配置文件: ${firstProfile.name}`);
               await apiConfigStore.fetchProfile(firstProfile.id);
-              console.log('[App] ✅ API 配置详情加载完成');
+              // console.log('[App] ✅ API 配置详情加载完成');
             } else {
-              console.warn('[App] ⚠️ 没有可用的 API 配置文件，请先到 API 配置页面创建');
+              // console.warn('[App] ⚠️ 没有可用的 API 配置文件，请先到 API 配置页面创建');
             }
           } else {
             // 从缓存恢复
           }
         } catch (err) {
-          console.error('[App] ❌ API 配置加载失败:', err);
+          // console.error('[App] ❌ API 配置加载失败:', err);
         }
       })(),
       
@@ -143,11 +143,11 @@ function App() {
               console.log(`[App] 📝 自动选择第一个预设: ${firstPreset.name}`);
               presetStore.selectPreset(firstPreset.name);
             } else {
-              console.warn('[App] ⚠️ 没有可用的预设');
+              // console.warn('[App] ⚠️ 没有可用的预设');
             }
           }
         } catch (err) {
-          console.error('[App] ❌ 预设列表加载失败:', err);
+          // console.error('[App] ❌ 预设列表加载失败:', err);
         }
       })(),
       
@@ -155,9 +155,9 @@ function App() {
       (async () => {
         try {
           await characterStore.fetchCharacters();
-          console.log('[App] ✅ 角色卡列表加载完成');
+          // console.log('[App] ✅ 角色卡列表加载完成');
         } catch (err) {
-          console.error('[App] ❌ 角色卡列表加载失败:', err);
+          // console.error('[App] ❌ 角色卡列表加载失败:', err);
         }
       })(),
       
@@ -165,9 +165,9 @@ function App() {
       (async () => {
         try {
           await worldBookStore.fetchWorldBooks();
-          console.log('[App] ✅ 世界书列表加载完成');
+          // console.log('[App] ✅ 世界书列表加载完成');
         } catch (err) {
-          console.error('[App] ❌ 世界书列表加载失败:', err);
+          // console.error('[App] ❌ 世界书列表加载失败:', err);
         }
       })()
     ]).then((results) => {
@@ -178,12 +178,12 @@ function App() {
       const successCount = results.filter(r => r.status === 'fulfilled').length;
       const failCount = results.filter(r => r.status === 'rejected').length;
       
-      console.log(`[App] 🎉 配置加载完成 (${duration}s)`);
-      console.log(`[App] 📊 成功: ${successCount}, 失败: ${failCount}`);
+      // console.log(`[App] 🎉 配置加载完成 (${duration}s)`);
+      // console.log(`[App] 📊 成功: ${successCount}, 失败: ${failCount}`);
       
-      if (failCount > 0) {
-        console.warn('[App] ⚠️ 部分配置加载失败，但应用仍可正常使用');
-      }
+      // if (failCount > 0) {
+      //   console.warn('[App] ⚠️ 部分配置加载失败，但应用仍可正常使用');
+      // }
     });
   }, []); // 仅在应用启动时执行一次
 

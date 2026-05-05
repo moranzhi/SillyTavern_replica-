@@ -120,10 +120,11 @@ const ChatBox = () => {
   const handleInputHeight = (e) => {
     const textarea = e.target;
     
-    // 标准方案：先重置为 auto，再设置为 scrollHeight
-    // 这是业界公认的最佳实践，确保高度计算准确
+    // ✅ 业界标准方案：先重置为 auto，再设置为 scrollHeight
+    // 这是 SillyTavern、Discord、Slack 等成熟产品使用的方案
+    // 确保删除内容时高度也能正确收缩
     textarea.style.height = 'auto';
-    textarea.style.height = textarea.scrollHeight + 'px';
+    textarea.style.height = Math.min(textarea.scrollHeight, 300) + 'px';
   };
 
   // 处理发送或终止
@@ -133,7 +134,11 @@ const ChatBox = () => {
     } else {
       sendMessage(inputValue);
       clearInput(); // ✅ 使用 store 方法
-      setInputHeight(42); // ✅ 重置为一行高度
+      // ✅ 重置输入框高度：直接操作 DOM 元素重置为 auto
+      const textarea = document.querySelector('.message-input');
+      if (textarea) {
+        textarea.style.height = 'auto';
+      }
     }
   };
 
@@ -228,13 +233,13 @@ const ChatBox = () => {
           if (currentIndex < lastAiMessage.swipes.length - 1) {
             handleSwipeChange(lastAiMessage.floor, 1);
           } else {
-            // 已在最后一个版本，触发重roll
-            console.log('[ChatBox] 已在最后一个版本，触发重roll（发送新消息）');
+            // 已在最后一个版本，触发重roll（在目标消息的swipe数组中添加新版本）
+            console.log('[ChatBox] 已在最后一个版本，触发重roll（添加swipe）');
             handleRerollMessage(lastAiMessage);
           }
         } else {
-          // 没有 swipe，直接触发重roll
-          console.log('[ChatBox] 没有 swipe，触发重roll（发送新消息）');
+          // 没有 swipe，直接触发重roll（在目标消息的swipe数组中添加新版本）
+          console.log('[ChatBox] 没有 swipe，触发重roll（添加swipe）');
           handleRerollMessage(lastAiMessage);
         }
       }
@@ -271,7 +276,8 @@ const ChatBox = () => {
       const newIndex = currentIndex + direction;
 
       if (newIndex >= 0 && newIndex < message.swipes.length) {
-        setCurrentSwipeId({ [messageId]: newIndex }); // ✅ 使用 store 方法
+        // ✅ 合并更新，保留其他楼层的 swipe 状态
+        setCurrentSwipeId({ ...currentSwipeId, [messageId]: newIndex });
       }
     }
   };
@@ -425,6 +431,47 @@ const ChatBox = () => {
     } catch (error) {
       console.error('切换聊天失败:', error);
       alert('切换聊天失败: ' + error.message);
+    }
+  };
+  
+  // ✅ 新增：删除聊天
+  const handleDeleteChat = async (chatName, e) => {
+    e.stopPropagation(); // 阻止事件冒泡，避免触发选择聊天
+    
+    if (!confirm(`确定要删除聊天 "${chatName}" 吗？此操作不可恢复！`)) {
+      return;
+    }
+    
+    try {
+      const { currentRole } = useChatBoxStore.getState();
+      
+      const response = await fetch(`/api/chat/${encodeURIComponent(currentRole)}/${encodeURIComponent(chatName)}`, {
+        method: 'DELETE'
+      });
+      
+      if (!response.ok) {
+        throw new Error('删除聊天失败');
+      }
+      
+      console.log(`[ChatBox] 已删除聊天: ${chatName}`);
+      
+      // 重新获取聊天列表
+      const chatsResponse = await fetch(`/api/chat/${encodeURIComponent(currentRole)}`);
+      if (chatsResponse.ok) {
+        const chats = await chatsResponse.json();
+        setCharacterChats(chats);
+      }
+      
+      // 如果删除的是当前聊天，清空当前聊天
+      const { currentChat, setChatBoxRoleAndChat } = useChatBoxStore.getState();
+      if (currentChat === chatName) {
+        setChatBoxRoleAndChat(currentRole, null);
+      }
+      
+      alert('聊天已删除');
+    } catch (error) {
+      console.error('[ChatBox] 删除聊天失败:', error);
+      alert('删除聊天失败: ' + error.message);
     }
   };
   
@@ -686,10 +733,6 @@ const ChatBox = () => {
                 handleInputHeight(e);
               }}
               onKeyDown={handleKeyDown}
-              style={{
-                height: `${inputHeight}px`,
-                overflowY: inputHeight >= 300 ? 'auto' : 'hidden'
-              }}
               placeholder="Type your message..."
             />
           </div>
@@ -751,6 +794,14 @@ const ChatBox = () => {
                           </div>
                         )}
                       </div>
+                      {/* ✅ 删除按钮 */}
+                      <button
+                        className="chat-delete-btn"
+                        onClick={(e) => handleDeleteChat(chat.chat_name, e)}
+                        title="删除此聊天"
+                      >
+                        🗑️
+                      </button>
                     </div>
                   ))}
                 </div>

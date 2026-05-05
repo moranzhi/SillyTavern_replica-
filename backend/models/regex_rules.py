@@ -84,7 +84,7 @@ class RegexRule(BaseModel):
     runOnEdit: bool = Field(True, description="用户编辑消息时是否重新应用")
     
     # 消息深度控制
-    minDepth: int = Field(0, ge=0, description="最小消息深度（从最新消息开始计数）")
+    minDepth: Optional[int] = Field(None, ge=0, description="最小消息深度（从最新消息开始计数，None 表示无限制）")
     maxDepth: Optional[int] = Field(None, ge=0, description="最大消息深度（None 表示无限制）")
     
     # 作用域配置

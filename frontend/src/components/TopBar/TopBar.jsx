@@ -5,6 +5,7 @@ import useUserStore from '../../Store/UserSlice'; // ✅ 新增 - 用户角色
 import useWorldBookStore from '../../Store/SideBarLeft/WorldBookSlice';
 import useApiConfigStore from '../../Store/SideBarLeft/ApiConfigSlice';
 import ThemeToggle from './items/ThemeToggle';
+import RegexPanel from '../SideBarLeft/tabs/Regex/RegexPanel'; // ✅ 新增：导入正则管理组件
 import './TopBar.css';
 
 const Toolbar = () => {
@@ -372,59 +373,13 @@ const Toolbar = () => {
                   </div>
                   
                   <div className="setting-section" style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid var(--border-color)' }}>
-                    <h4>正则规则管理</h4>
-                    <div style={{ marginBottom: '16px' }}>
-                      <code className="settings-code">
-                        data/regex/
-                      </code>
-                      <ul className="settings-file-list">
-                        <li>📁 global/ - 全局规则</li>
-                        <li>📁 characters/ - 角色卡规则</li>
-                        <li>📁 presets/ - 预设规则</li>
-                      </ul>
-                    </div>
+                    <h4>📝 正则管理</h4>
+                    <p className="settings-hint" style={{ marginBottom: '16px' }}>
+                      管理全局和预设的正则规则。
+                    </p>
                     
-                    <div style={{ marginBottom: '16px' }}>
-                      <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: 'var(--color-text-primary)' }}>导入规则文件</label>
-                      <input
-                        type="file"
-                        accept=".json"
-                        onChange={async (e) => {
-                          const file = e.target.files[0];
-                          if (!file) return;
-                          
-                          const formData = new FormData();
-                          formData.append('file', file);
-                          
-                          try {
-                            const response = await fetch('/api/regex/import', {
-                              method: 'POST',
-                              body: formData
-                            });
-                            
-                            const data = await response.json();
-                            if (data.success) {
-                              showSettingsMessage('success', data.message);
-                            } else {
-                              showSettingsMessage('error', '导入失败');
-                            }
-                          } catch (error) {
-                            showSettingsMessage('error', '导入失败');
-                          }
-                        }}
-                        className="settings-input"
-                      />
-                      <small className="settings-hint">
-                        支持 SillyTavern 格式的规则文件
-                      </small>
-                    </div>
-                    
-                    <button 
-                      className="btn-primary" 
-                      onClick={() => window.open('/api/regex/export/global', '_blank')}
-                    >
-                      导出全局规则
-                    </button>
+                    {/* ✅ 使用 RegexPanel 组件 */}
+                    <RegexPanel />
                   </div>
                   
                   <div style={{ marginTop: '20px' }}>

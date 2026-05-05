@@ -121,7 +121,7 @@ const usePresetStore = create(
 
       set({ presets: presetList, isLoadingPresets: false });
     } catch (error) {
-      console.error('Failed to fetch presets:', error);
+      // console.error('Failed to fetch presets:', error);
       set({ isLoadingPresets: false });
     }
   },
@@ -217,7 +217,7 @@ const usePresetStore = create(
         isParametersExpanded: true  // 确保参数容器展开
       });
     } catch (error) {
-      console.error('Failed to load preset:', error);
+      // console.error('Failed to load preset:', error);
     }
   },
 
@@ -298,7 +298,7 @@ const usePresetStore = create(
 
       return result;
     } catch (error) {
-      console.error('Failed to save preset:', error);
+      // console.error('Failed to save preset:', error);
       throw error;
     }
   },
@@ -329,7 +329,7 @@ const usePresetStore = create(
 
       return await response.json();
     } catch (error) {
-      console.error('Failed to update preset name:', error);
+      // console.error('Failed to update preset name:', error);
       throw error;
     }
   },
@@ -383,7 +383,7 @@ const usePresetStore = create(
   saveComponentOrder: async () => {
     const state = get();
     if (!state.selectedPreset) {
-      console.warn('No preset selected, cannot save order');
+      // console.warn('No preset selected, cannot save order');
       return;
     }
     
@@ -406,10 +406,10 @@ const usePresetStore = create(
       }
       
       const result = await response.json();
-      console.log('Component order saved successfully:', result);
+      // console.log('Component order saved successfully:', result);
       return result;
     } catch (error) {
-      console.error('Failed to save component order:', error);
+      // console.error('Failed to save component order:', error);
       throw error;
     }
   },

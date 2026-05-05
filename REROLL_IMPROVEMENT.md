@@ -5,7 +5,7 @@
 本次修改主要解决了以下问题：
 
 1. **修复右键菜单问题**：当 swipe 消失时，右键菜单不能取消
-2. **改变重roll行为**：从添加 swipe 版本改为发送新消息（模仿 SillyTavern 的行为）
+2. **改变重roll行为**：在目标消息的 swipe 数组中添加新版本（模仿 SillyTavern 的行为）
 3. **改进箭头按钮样式**：模仿 SillyTavern 在气泡栏的最左最右半透明悬浮
 
 ## 具体修改内容
@@ -13,15 +13,11 @@
 ### 1. ChatBox.jsx 修改
 
 #### 1.1 重roll函数修改
-- **原行为**：调用 `sendMessage(userMessage.mes, message.floor)` 传入 targetFloor，触发 swipe 添加逻辑
-- **新行为**：调用 `sendMessage(userMessage.mes)` 不传入 targetFloor，创建新的消息对
+- **行为**：调用 `sendMessage(userMessage.mes, message.floor)` 传入 targetFloor，触发在目标消息的swipe数组中添加新版本的逻辑
 
 ```javascript
-// 修改前
+// 重roll时传入 targetFloor
 await sendMessage(userMessage.mes, message.floor);  // 传入 targetFloor
-
-// 修改后
-await sendMessage(userMessage.mes);  // 不传入 targetFloor，创建新消息
 ```
 
 #### 1.2 右键菜单关闭逻辑增强
@@ -37,27 +33,59 @@ if (contextMenu.visible) {
 
 ### 2. ChatBoxSlice.jsx 修改
 
-#### 2.1 简化 sendMessage 逻辑
-移除了重roll模式的特殊处理，现在无论是否重roll，都创建新的消息对：
+#### 2.1 恢复 sendMessage 中的重roll逻辑
+重roll模式会：
+- 不创建新的用户消息
+- 使用目标楼层作为助手楼层
+- 在 WebSocket complete 事件中，将新生成的内容添加到目标消息的 swipes 数组中
 
 ```javascript
-// 修改前：根据 isReroll 分别处理
 if (isReroll) {
-  // 重roll模式：更新现有消息
+  // 重roll模式：不创建新用户消息楼层，直接使用目标楼层的上一条用户消息
+  assistantFloor = targetFloor;
+  nextFloor = targetFloor;
+  
+  // 不添加新的用户消息，只准备更新 AI 消息
+  set({ isGenerating: true, wsConnection: null });
 } else {
-  // 正常模式：创建新消息
+  // 正常模式：创建新的用户消息和 AI 消息
+  nextFloor = get().getNextFloor(messages);
+  userFloor = nextFloor;
+  assistantFloor = nextFloor + 1;
+  
+  set({
+    isGenerating: true,
+    wsConnection: null,
+    messages: [...messages, { /* 新用户消息 */ }]
+  });
 }
-
-// 修改后：统一创建新消息
-nextFloor = get().getNextFloor(messages);
-userFloor = nextFloor;
-assistantFloor = nextFloor + 1;
 ```
 
-#### 2.2 移除 WebSocket 消息处理中的重roll特殊逻辑
-- 移除了 chunk 事件中的重roll特殊处理
-- 移除了 complete 事件中的 swipes 数组更新逻辑
-- 统一使用正常的消息创建流程
+#### 2.2 恢复 WebSocket 消息处理中的重roll特殊逻辑
+- 在 chunk 事件中，重roll模式会更新目标消息的 mes 字段（临时显示）
+- 在 complete 事件中，重roll模式会将新生成的内容添加到目标消息的 swipes 数组中
+
+```javascript
+// complete 事件中的重roll处理
+if (isReroll) {
+  const existingSwipes = msg.swipes || [];
+  const currentMes = msg.mes;
+  
+  let updatedSwipes = [...existingSwipes];
+  if (!updatedSwipes.includes(currentMes)) {
+    updatedSwipes.push(currentMes);
+  }
+  
+  updatedSwipes.push(assistantMessage);
+  
+  return {
+    ...msg,
+    mes: assistantMessage,
+    swipes: updatedSwipes,
+    swipe_id: updatedSwipes.length - 1
+  };
+}
+```
 
 ### 3. ChatBox.css 修改
 
@@ -92,42 +120,41 @@ assistantFloor = nextFloor + 1;
 ## 用户体验改进
 
 ### 修改前的问题
-1. 重roll会在当前消息添加新的 swipe 版本，导致消息历史混乱
-2. 右键菜单在滚动时不会自动关闭
-3. Swipe 按钮样式不够美观，不符合 SillyTavern 的风格
+1. 右键菜单在滚动时不会自动关闭
+2. Swipe 按钮样式不够美观，不符合 SillyTavern 的风格
 
 ### 修改后的效果
-1. **重roll行为更符合预期**：每次重roll都会创建新的消息对，保持消息历史的清晰
+1. **重roll行为更符合预期**：每次重roll都会在目标消息的 swipe 数组中添加新版本
 2. **右键菜单更稳定**：滚动时会自动关闭，避免界面混乱
 3. **Swipe 按钮更美观**：半透明悬浮效果，左右分布，模仿 SillyTavern 的设计
 
 ## 技术细节
 
-### 为什么改为发送新消息？
+### 重roll的工作流程
 
 SillyTavern 的重roll行为是：
 - 忽略当前 AI 回复
 - 使用上一条用户消息重新发送给 LLM
-- 创建新的消息对（用户消息 + AI 回复）
+- 在目标消息的 swipe 数组中添加新生成的版本
 
 这样做的好处：
-1. **保持消息历史清晰**：每次重roll都是独立的消息对
-2. **便于回溯**：可以看到所有尝试过的回复
-3. **符合用户预期**：重roll就是"再来一次"，而不是"替换当前回复"
+1. **保持消息历史清晰**：每次重roll都在同一楼层添加新版本
+2. **便于比较**：可以通过 swipe 切换查看不同版本的回复
+3. **符合用户预期**：重roll就是“再来一次”，生成新的备选回复
 
-### Swipe 功能的保留
+### Swipe 功能的作用
 
-虽然重roll不再使用 swipe，但 swipe 功能仍然保留用于：
-- 手动切换已有的多个版本
+Swipe 功能用于：
+- 手动切换同一消息的多个版本
+- 重roll时添加新的版本
 - 通过 API 或其他方式添加的多个版本
-- 未来可能的其他用途
 
 ## 测试建议
 
 1. **测试重roll功能**：
-   - 右键点击 AI 消息，选择"重roll"
-   - 观察是否创建了新的消息对
-   - 确认旧消息保持不变
+   - 右键点击 AI 消息，选择“重roll”
+   - 观察是否在目标消息的 swipe 数组中添加了新版本
+   - 确认可以通过 swipe 按钮切换不同版本
 
 2. **测试右键菜单**：
    - 打开右键菜单后滚动页面
@@ -141,6 +168,7 @@ SillyTavern 的重roll行为是：
 4. **测试键盘快捷键**：
    - 使用左右箭头键切换 swipe
    - 确认最后一个版本时按右键是否触发重roll
+   - 确认重roll后是否添加了新的 swipe 版本
 
 ## 相关文件
 

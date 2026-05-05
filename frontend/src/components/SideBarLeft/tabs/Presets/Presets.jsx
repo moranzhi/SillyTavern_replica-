@@ -298,7 +298,9 @@ const PresetPanel = () => {
 
   // 导入预设
   const handleImportPreset = async (file) => {
-    console.log('[Preset Import] 开始导入文件:', file.name);
+    console.log('\n' + '='.repeat(80));
+    console.log('[预设导入] 📥 开始导入文件:', file.name);
+    console.log('='.repeat(80));
     try {
       // 读取文件内容
       const importData = await new Promise((resolve, reject) => {
@@ -308,9 +310,7 @@ const PresetPanel = () => {
         reader.readAsText(file);
       });
       
-      console.log('[Preset Import] 文件内容读取成功');
       const importedPreset = JSON.parse(importData);
-      console.log('[Preset Import] JSON 解析成功');
       
       // 支持内部结构和SillyTavern结构
       let presetName = '';
@@ -321,7 +321,8 @@ const PresetPanel = () => {
       if (importedPreset.entries && Array.isArray(importedPreset.entries)) {
         // 内部结构
         presetName = importedPreset.name || file.name.replace('.json', '');
-        console.log('[Preset Import] 检测到内部格式, preset name:', presetName);
+        console.log('[预设导入] ✅ 检测到内部格式');
+        console.log('  - 预设名称:', presetName);
         importedParameters = {
           temperature: importedPreset.temperature,
           top_p: importedPreset.topP,
@@ -351,7 +352,8 @@ const PresetPanel = () => {
       else if (importedPreset.name || importedPreset.temperature || importedPreset.parameters || importedPreset.prompts) {
         // SillyTavern 格式通常没有 name 字段，使用文件名
         presetName = importedPreset.name || file.name.replace('.json', '');
-        console.log('[Preset Import] 检测到 SillyTavern 格式, preset name:', presetName);
+        console.log('[预设导入] ✅ 检测到 SillyTavern 格式');
+        console.log('  - 预设名称:', presetName);
         
         // 提取参数
         importedParameters = importedPreset.parameters || {
@@ -366,7 +368,7 @@ const PresetPanel = () => {
         
         // 转换 SillyTavern 的 prompts 为内部格式
         if (importedPreset.prompts && Array.isArray(importedPreset.prompts)) {
-          console.log('[Preset Import] 找到', importedPreset.prompts.length, '个 prompts');
+          console.log('  - Prompts 数量:', importedPreset.prompts.length);
           
           // 获取 prompt_order（支持多个 prompt_order，优先使用最后一个或组件数最多的）
           let promptOrder = [];
@@ -376,19 +378,21 @@ const PresetPanel = () => {
             if (importedPreset.prompt_order.length === 1) {
               if (importedPreset.prompt_order[0].order) {
                 promptOrder = importedPreset.prompt_order[0].order;
-                console.log('[Preset Import] 使用唯一的 prompt_order');
+                console.log('  - 使用唯一的 prompt_order (组件数:', promptOrder.length, ')');
               }
             } else if (importedPreset.prompt_order.length > 1) {
               // 有多个时，使用最后一个（通常是最完整的）
               const lastOrder = importedPreset.prompt_order[importedPreset.prompt_order.length - 1];
               if (lastOrder && lastOrder.order) {
                 promptOrder = lastOrder.order;
-                console.log('[Preset Import] 使用最后一个 prompt_order (character_id:', lastOrder.character_id, ', 组件数:', promptOrder.length, ')');
+                console.log('  - 使用最后一个 prompt_order');
+                console.log('    * character_id:', lastOrder.character_id);
+                console.log('    * 组件数:', promptOrder.length);
               }
               
-              console.log('[Preset Import] 检测到', importedPreset.prompt_order.length, '个 prompt_order');
+              console.log('  - 检测到', importedPreset.prompt_order.length, '个 prompt_order:');
               importedPreset.prompt_order.forEach((po, idx) => {
-                console.log(`  [${idx}] character_id: ${po.character_id}, order_count: ${po.order?.length || 0}`);
+                console.log(`    [${idx}] character_id: ${po.character_id}, order_count: ${po.order?.length || 0}`);
               });
             }
           }
@@ -444,18 +448,62 @@ const PresetPanel = () => {
             });
           }
           
-          console.log('[Preset Import] 转换后组件数量:', importedComponents.length);
+          console.log('  - 转换后组件数量:', importedComponents.length);
         } else {
-          console.log('[Preset Import] 未找到 prompts 字段');
+          console.log('  - ⚠️ 未找到 prompts 字段');
           importedComponents = [];
         }
       }
       
       if (presetName) {
-        console.log('[Preset Import] 准备应用导入的配置');
+        console.log('\n[预设导入] 🔄 应用导入的配置...');
+        
+        // ✅ 调试：检查导入的预设结构
+        console.log('[预设导入] 🔍 检查预设文件结构...');
+        console.log('[预设导入] 📋 预设文件名:', presetName);
+        console.log('[预设导入] 🔑 是否有 extensions:', !!importedPreset.extensions);
+        console.log('[预设导入] 📜 是否有 regex_scripts:', !!importedPreset.extensions?.regex_scripts);
+        console.log('[预设导入] 📊 regex_scripts 数量:', importedPreset.extensions?.regex_scripts?.length || 0);
+        
+        // ✅ 提取并保存正则规则（如果存在）
+        if (importedPreset.extensions?.regex_scripts && importedPreset.extensions.regex_scripts.length > 0) {
+          const regexScripts = importedPreset.extensions.regex_scripts;
+          console.log(`\n[预设导入] ✅ 检测到 ${regexScripts.length} 条正则规则`);
+          console.log('[预设导入] 📜 前3条规则:', regexScripts.slice(0, 3).map(r => r.scriptName));
+          
+          try {
+            // 将正则规则发送到后端保存
+            console.log('[预设导入]  开始保存正则规则到后端...');
+            const response = await fetch('/api/regex/import-from-preset', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                rules: regexScripts,
+                scope: 'preset',
+                presetName: presetName
+              })
+            });
+            
+            console.log('[预设导入] 📥 后端响应状态:', response.status);
+            
+            if (response.ok) {
+              const result = await response.json();
+              console.log('[预设导入] ✅ 正则规则已保存到:', `data/regex/presets/${presetName}.json`);
+              console.log('[预设导入] 📊 导入结果:', result.message);
+            } else {
+              const errorText = await response.text();
+              console.error('[预设导入] ❌ 保存正则规则失败:', response.status, errorText);
+            }
+          } catch (error) {
+            console.error('[预设导入] ❌ 保存正则规则失败:', error);
+          }
+        } else {
+          console.warn('[预设导入] ️ 预设中未找到 extensions.regex_scripts');
+          console.log('[预设导入] 💡 预设文件中的 extensions 字段:', Object.keys(importedPreset.extensions || {}));
+        }
         
         // 先更新参数
-        console.log('[Preset Import] 更新参数:', importedParameters);
+        console.log('  - 参数配置:', Object.keys(importedParameters).filter(k => importedParameters[k] !== undefined).join(', '));
         Object.keys(importedParameters).forEach(key => {
           if (importedParameters[key] !== undefined) {
             updateParameter({ name: key, value: importedParameters[key] });
@@ -464,30 +512,33 @@ const PresetPanel = () => {
 
         // 再更新组件列表
         if (importedComponents.length > 0) {
-          console.log('[Preset Import] 更新组件列表:', importedComponents.length, '个组件');
+          console.log('  - 组件列表:', importedComponents.length, '个组件');
           setPromptComponents(importedComponents);
         }
         
         // 使用 requestAnimationFrame 确保状态更新完成后再保存
         requestAnimationFrame(() => {
           setTimeout(async () => {
-            console.log('[Preset Import] 准备保存预设:', presetName);
+            console.log('\n[预设导入] 💾 保存预设:', presetName);
             try {
               await saveCurrentAsPreset({ name: presetName });
-              console.log('[Preset Import] 预设保存成功');
+              console.log('[预设导入] ✅ 预设保存成功');
+              console.log('='.repeat(80) + '\n');
               
               // 重新加载预设列表并重置到第一页
               setCurrentPage(1);
               fetchPresets();
             } catch (error) {
-              console.error('[Preset Import] 保存预设失败:', error);
+              console.error('[预设导入] ❌ 保存预设失败:', error);
+              console.log('='.repeat(80) + '\n');
               alert('保存预设失败: ' + error.message);
             }
           }, 50);
         });
       }
     } catch (error) {
-      console.error('导入预设失败:', error);
+      console.error('\n[预设导入] ❌ 导入失败:', error);
+      console.log('='.repeat(80) + '\n');
       alert('导入预设失败: ' + error.message);
     }
   };

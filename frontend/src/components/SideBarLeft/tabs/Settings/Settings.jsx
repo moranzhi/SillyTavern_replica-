@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './Settings.css';
+import RegexPanel from '../Regex/RegexPanel';
 
 /**
  * 系统设置组件
@@ -122,77 +123,7 @@ const Settings = () => {
           {/* 正则规则设置 */}
           {activeTab === 'regex' && (
             <div className="settings-panel">
-              <div className="panel-header">
-                <h3>📝 正则规则管理</h3>
-                <p className="panel-description">
-                  管理文本处理规则，支持 SillyTavern 格式导入
-                </p>
-              </div>
-              
-              <div className="settings-group">
-                <div className="group-title">规则文件结构</div>
-                <div className="setting-row">
-                  <div className="row-label">存储位置</div>
-                  <div className="row-content">
-                    <code className="path-code">data/regex/</code>
-                  </div>
-                </div>
-                <ul className="file-structure-list">
-                  <li><span className="folder-icon">📁</span> global/ - 全局规则</li>
-                  <li><span className="folder-icon">📁</span> characters/ - 角色卡规则</li>
-                  <li><span className="folder-icon">📁</span> presets/ - 预设规则</li>
-                </ul>
-              </div>
-
-              <div className="settings-group">
-                <div className="group-title">导入导出</div>
-                <div className="setting-row">
-                  <div className="row-label">导入规则文件</div>
-                  <div className="row-content">
-                    <input
-                      type="file"
-                      accept=".json"
-                      className="file-input"
-                      onChange={async (e) => {
-                        const file = e.target.files[0];
-                        if (!file) return;
-                        
-                        const formData = new FormData();
-                        formData.append('file', file);
-                        
-                        try {
-                          const response = await fetch('/api/regex/import', {
-                            method: 'POST',
-                            body: formData
-                          });
-                          
-                          const data = await response.json();
-                          if (data.success) {
-                            showMessage('success', data.message);
-                          } else {
-                            showMessage('error', '导入失败');
-                          }
-                        } catch (error) {
-                          showMessage('error', '导入失败');
-                        }
-                      }}
-                    />
-                    <small className="hint-text">支持 SillyTavern 格式的规则文件</small>
-                  </div>
-                </div>
-                
-                <div className="setting-row">
-                  <div className="row-label">导出全局规则</div>
-                  <div className="row-content">
-                    <button 
-                      className="btn-action" 
-                      onClick={() => window.open('/api/regex/export/global', '_blank')}
-                    >
-                      📥 导出 JSON
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <RegexPanel />
             </div>
           )}
 

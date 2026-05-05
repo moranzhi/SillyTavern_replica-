@@ -1,0 +1,35 @@
+{
+  "id": "rule-hide-thinking-001",
+  "name": "隐藏思考标签",
+  "description": null,
+  "rules": [
+    {
+      "id": "rule-hide-thinking-001",
+      "scriptName": "隐藏思考标签",
+      "findRegex": "<thinking>[\\s\\S]*?<\\/thinking>",
+      "replaceString": "",
+      "trimStrings": [],
+      "placement": [
+        2
+      ],
+      "substituteRegex": 0,
+      "markdownOnly": false,
+      "promptOnly": false,
+      "runOnEdit": true,
+      "minDepth": 0,
+      "maxDepth": null,
+      "scope": "global",
+      "characterName": null,
+      "presetName": null,
+      "disabled": false,
+      "order": 0,
+      "createdAt": 1777997833,
+      "updatedAt": 1777997833,
+      "description": "隐藏 AI 回复中的 <thinking> 标签及其内容"
+    }
+  ],
+  "createdAt": 1777997834,
+  "updatedAt": 1777997834,
+  "version": 1,
+  "isSillyTavernFormat": false
+}

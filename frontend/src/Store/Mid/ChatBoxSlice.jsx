@@ -110,7 +110,7 @@ const useChatBoxStore = create(
 
         // 同时设置角色和聊天
         setChatBoxRoleAndChat: (role, chat) => {
-          console.log('[ChatBoxStore] setChatBoxRoleAndChat called with:', { role, chat });
+          // console.log('[ChatBoxStore] setChatBoxRoleAndChat called with:', { role, chat });
           set({
             currentRole: role,
             currentChat: typeof chat === 'object' && chat !== null ? chat.chat_name : chat
@@ -145,7 +145,7 @@ const useChatBoxStore = create(
           // ✅ 如果没有 currentChat，先创建聊天文件
           let actualChat = currentChat;
           if (!currentChat && currentRole) {
-            console.log(`[ChatBoxStore] 检测到未选择聊天，自动创建...`);
+            // console.log(`[ChatBoxStore] 检测到未选择聊天，自动创建...`);
             try {
               const chatName = '默认聊天';
               const response = await fetch(`/api/chat/${encodeURIComponent(currentRole)}`, {
@@ -164,12 +164,12 @@ const useChatBoxStore = create(
                 actualChat = chatName;
                 // 更新 currentChat
                 set({ currentChat: chatName });
-                console.log(`[ChatBoxStore] ✅ 已创建/使用聊天: ${chatName}`);
+                // console.log(`[ChatBoxStore] ✅ 已创建/使用聊天: ${chatName}`);
               } else {
                 throw new Error(`创建聊天失败: ${response.status}`);
               }
             } catch (error) {
-              console.error('[ChatBoxStore] ❌ 创建聊天失败:', error);
+              // console.error('[ChatBoxStore] ❌ 创建聊天失败:', error);
               set({ error: '创建聊天失败: ' + error.message });
               return;
             }
@@ -194,28 +194,50 @@ const useChatBoxStore = create(
             wsConnection.close();
           }
 
-          // ✅ 判断是重roll还是新消息（现在重roll也创建新消息）
+          // ✅ 判断是重roll还是新消息
           const isReroll = targetFloor !== null;
           
           let userFloor, assistantFloor, nextFloor;
           
-          // ✅ 重roll模式也创建新消息，而不是更新现有消息
-          nextFloor = get().getNextFloor(messages);
-          userFloor = nextFloor;
-          assistantFloor = nextFloor + 1;
-          
-          set({
-            isGenerating: true,
-            wsConnection: null,  // 重置连接
-            messages: [...messages, {
-              id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,  // ✅ 使用唯一ID
-              floor: userFloor,
-              mes: processedContent,  // 使用处理后的内容
-              is_user: true,
-              name: userName || 'User',
-              sendDate: new Date().toISOString()
-            }]
-          });
+          if (isReroll) {
+            // 重roll模式：不创建新用户消息楼层，直接使用目标楼层的上一条用户消息
+            // console.log('[ChatBoxStore] 🔄 重roll模式，目标楼层:', targetFloor);
+            
+            // 找到目标 AI 消息
+            const targetMessage = messages.find(m => m.floor === targetFloor);
+            if (!targetMessage || targetMessage.is_user) {
+              // console.error('[ChatBoxStore] ❌ 无效的目标楼层');
+              return;
+            }
+            
+            // 助手楼层就是目标楼层
+            assistantFloor = targetFloor;
+            nextFloor = targetFloor;  // ✅ 设置 nextFloor 用于后续发送
+            
+            // ✅ 不添加新的用户消息，只准备更新 AI 消息
+            set({
+              isGenerating: true,
+              wsConnection: null,  // 重置连接
+            });
+          } else {
+            // 正常模式：创建新的用户消息和 AI 消息
+            nextFloor = get().getNextFloor(messages);
+            userFloor = nextFloor;
+            assistantFloor = nextFloor + 1;
+            
+            set({
+              isGenerating: true,
+              wsConnection: null,  // 重置连接
+              messages: [...messages, {
+                id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,  // ✅ 使用唯一ID
+                floor: userFloor,
+                mes: processedContent,  // 使用处理后的内容
+                is_user: true,
+                name: userName || 'User',
+                sendDate: new Date().toISOString()
+              }]
+            });
+          }
 
           try {
             // 统一使用WebSocket处理流式和非流式输出
@@ -245,19 +267,34 @@ const useChatBoxStore = create(
             // ✅ 根据模式处理 AI 消息
             let newMessageId;
             
-            // ✅ 正常模式：添加一个空的助手消息，稍后会更新
-            newMessageId = `ai_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;  // ✅ 使用唯一ID
-            set((state) => ({
-              messages: [...state.messages, {
-                id: newMessageId,
-                floor: assistantFloor,
-                mes: '',
-                is_user: false,
-                name: characterName || 'Assistant',
-                sendDate: new Date().toISOString()
-              }],
-              isGenerating: true
-            }));
+            if (isReroll) {
+              // 重roll模式：找到目标消息并准备添加新的 swipe
+              const targetMessage = messages.find(m => m.floor === assistantFloor);
+              if (!targetMessage) {
+                // console.error('[ChatBoxStore] ❌ 找不到目标消息');
+                return;
+              }
+              
+              newMessageId = targetMessage.id;  // 使用现有的 ID
+              // console.log('[ChatBoxStore] 🔄 重roll模式，更新消息:', newMessageId);
+              
+              // ✅ 不添加新消息，只是标记为正在生成
+              set({ isGenerating: true });
+            } else {
+              // 正常模式：添加一个空的助手消息，稍后会更新
+              newMessageId = `ai_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;  // ✅ 使用唯一ID
+              set((state) => ({
+                messages: [...state.messages, {
+                  id: newMessageId,
+                  floor: assistantFloor,
+                  mes: '',
+                  is_user: false,
+                  name: characterName || 'Assistant',
+                  sendDate: new Date().toISOString()
+                }],
+                isGenerating: true
+              }));
+            }
 
             let assistantMessage = '';
             let isStreamComplete = false;
@@ -295,12 +332,17 @@ const useChatBoxStore = create(
                 // 处理流式数据块
                 assistantMessage += data.content;
                 
-                // ✅ 更新新创建的消息
-                set((state) => ({
-                  messages: state.messages.map((msg) =>
-                    msg.id === newMessageId ? { ...msg, mes: assistantMessage } : msg
-                  )
-                }));
+                if (isReroll) {
+                  // ✅ 重roll模式：不更新 mes，只在内部累积 assistantMessage
+                  // mes 保持不变，直到 complete 事件才更新
+                } else {
+                  // 正常模式：更新新创建的消息
+                  set((state) => ({
+                    messages: state.messages.map((msg) =>
+                      msg.id === newMessageId ? { ...msg, mes: assistantMessage } : msg
+                    )
+                  }));
+                }
               } else if (data.type === 'worldbook_active') {
                 console.log('[WebSocket] 📚 收到世界书激活信息:', data.entries.length, '个条目');
                 // ✅ 更新世界书激活显示
@@ -358,6 +400,48 @@ const useChatBoxStore = create(
                 console.log('  - 总 Chunks:', chunkCount);
                 console.log('  - 消息长度:', assistantMessage.length);
                 
+                // ✅ 处理重roll模式：将新生成的内容添加到 swipes 数组
+                if (isReroll) {
+                  // console.log('[ChatBoxStore] 🔄 重roll完成，添加新的 swipe 版本');
+                  
+                  set((state) => ({
+                    messages: state.messages.map((msg) => {
+                      if (msg.id === newMessageId) {
+                        // 获取现有的 swipes 数组
+                        const existingSwipes = msg.swipes || [];
+                        const currentMes = msg.mes;  // 当前显示的内容（旧版本）
+                        
+                        // 构建新的 swipes 数组：包含所有旧版本 + 新版本
+                        let updatedSwipes = [...existingSwipes];
+                        
+                        // 如果当前 mes 不在 swipes 中，先添加它
+                        if (!updatedSwipes.includes(currentMes)) {
+                          updatedSwipes.push(currentMes);
+                        }
+                        
+                        // 添加新生成的内容
+                        updatedSwipes.push(assistantMessage);
+                        
+                        // console.log('[ChatBoxStore] 📊 Swipes 更新:', {
+                        //   oldCount: existingSwipes.length,
+                        //   newCount: updatedSwipes.length,
+                        //   newSwipeIndex: updatedSwipes.length - 1,
+                        //   currentMesLength: currentMes.length,
+                        //   assistantMessageLength: assistantMessage.length
+                        // });
+                        
+                        return {
+                          ...msg,
+                          mes: assistantMessage,  // 显示新生成的内容
+                          swipes: updatedSwipes,  // 更新 swipes 数组
+                          swipe_id: updatedSwipes.length - 1  // 自动切换到新版本
+                        };
+                      }
+                      return msg;
+                    })
+                  }));
+                }
+                
                 // 完成响应
                 isStreamComplete = true;
                 ws.close();
@@ -406,21 +490,21 @@ const useChatBoxStore = create(
                   model: apiConfigStore.currentProfile?.apis?.mainLLM?.model || ''
                 };
                 
-                console.log('\n' + '-'.repeat(80));
-                console.log('[WebSocket] 📤 发送消息:');
-                console.log('  - Floor:', nextFloor);
-                console.log('  - Mode:', isReroll ? '🔄 Reroll (新消息)' : '➕ New Message');
-                console.log('  - Role:', currentRole);
-                console.log('  - Chat:', actualChat);
-                console.log('  - Stream:', options.streamOutput);
-                console.log('  - Message Length:', processedContent.length);
-                console.log('  - API Config:', apiConfigData);
-                console.log('  - Current Profile:', apiConfigStore.currentProfile);
-                console.log('-'.repeat(80) + '\n');
+                // console.log('\n' + '-'.repeat(80));
+                // console.log('[WebSocket] 📤 发送消息:');
+                // console.log('  - Floor:', isReroll ? assistantFloor : nextFloor);
+                // console.log('  - Mode:', isReroll ? '🔄 Reroll (添加swipe)' : '➕ New Message');
+                // console.log('  - Role:', currentRole);
+                // console.log('  - Chat:', actualChat);
+                // console.log('  - Stream:', options.streamOutput);
+                // console.log('  - Message Length:', processedContent.length);
+                // console.log('  - API Config:', apiConfigData);
+                // console.log('  - Current Profile:', apiConfigStore.currentProfile);
+                // console.log('-'.repeat(80) + '\n');
                 
                 // ✅ 实际发送消息
                 const messageData = JSON.stringify({
-                  floor: nextFloor,  // ✅ 总是使用 nextFloor，因为重roll也创建新消息
+                  floor: isReroll ? assistantFloor : nextFloor,  // ✅ 重roll模式使用目标楼层
                   mes: processedContent,  // 使用处理后的内容
                   is_user: true,
                   currentRole: currentRole,
@@ -469,19 +553,21 @@ const useChatBoxStore = create(
                   } : null,
                   // ✅ 时间戳（用于冲突解决）
                   timestamp: Date.now(),
-                  stream: options.streamOutput
+                  stream: options.streamOutput,
+                  // ✅ 调试标志：请求后端返回完整的prompt拼接内容
+                  debugPrompt: true
                 });
                 
-                console.log('[WebSocket] 📤 正在发送消息，数据长度:', messageData.length);
+                // console.log('[WebSocket] 📤 正在发送消息，数据长度:', messageData.length);
                 ws.send(messageData);
-                console.log('[WebSocket] ✅ 消息已发送');
+                // console.log('[WebSocket] ✅ 消息已发送');
               } else if (ws.readyState === WebSocket.CONNECTING) {
                 // 如果正在连接，继续等待
-                console.log('[WebSocket] 等待连接...', { readyState: ws.readyState });
+                // console.log('[WebSocket] 等待连接...', { readyState: ws.readyState });
                 setTimeout(sendAfterConnect, 100);
               } else {
                 // 连接失败或已关闭
-                console.error('[WebSocket] 连接失败', { readyState: ws.readyState });
+                // console.error('[WebSocket] 连接失败', { readyState: ws.readyState });
                 set({
                   error: 'WebSocket connection failed',
                   isGenerating: false,
@@ -502,7 +588,7 @@ const useChatBoxStore = create(
         // 终止生成
         stopGeneration: () => set((state) => {
           if (state.wsConnection && state.wsConnection.readyState === WebSocket.OPEN) {
-            console.log('[ChatBoxStore] 🛑 发送终止信号...');
+            // console.log('[ChatBoxStore] 🛑 发送终止信号...');
             
             // ✅ 先发送取消任务信号给后端
             state.wsConnection.send(JSON.stringify({
@@ -514,7 +600,7 @@ const useChatBoxStore = create(
             setTimeout(() => {
               if (state.wsConnection) {
                 state.wsConnection.close();
-                console.log('[ChatBoxStore] 🔌 WebSocket 已关闭');
+                // console.log('[ChatBoxStore] 🔌 WebSocket 已关闭');
               }
             }, 100);
           }
@@ -531,7 +617,7 @@ const useChatBoxStore = create(
           
           // 如果已经在加载中，跳过
           if (currentState.isLoading) {
-            console.log(`[ChatBoxStore] 跳过重复加载: ${roleName}/${chatName}`);
+            // console.log(`[ChatBoxStore] 跳过重复加载: ${roleName}/${chatName}`);
             return;
           }
           
@@ -563,11 +649,11 @@ const useChatBoxStore = create(
                       name: characterData.name || roleName,
                       sendDate: new Date().toISOString()
                     }];
-                    console.log(`[ChatBoxStore] 显示角色 ${roleName} 的开场白（临时消息）`);
+                    // console.log(`[ChatBoxStore] 显示角色 ${roleName} 的开场白（临时消息）`);
                   }
                 }
               } catch (error) {
-                console.warn('[ChatBoxStore] 获取角色信息失败:', error);
+                // console.warn('[ChatBoxStore] 获取角色信息失败:', error);
               }
             }
         
@@ -579,13 +665,13 @@ const useChatBoxStore = create(
               isLoading: false
             });
             
-            console.log(`[ChatBoxStore] 已加载聊天: ${roleName}/${actualChatName}, 消息数: ${messages.length}`);
+            // console.log(`[ChatBoxStore] 已加载聊天: ${roleName}/${actualChatName}, 消息数: ${messages.length}`);
           } catch (error) {
             set({
               error: error.message,
               isLoading: false
             });
-            console.error('[ChatBoxStore] 加载聊天失败:', error);
+            // console.error('[ChatBoxStore] 加载聊天失败:', error);
           }
         },
 

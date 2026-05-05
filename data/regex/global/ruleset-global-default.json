@@ -1,0 +1,10 @@
+{
+  "id": "ruleset-global-default",
+  "name": "默认全局规则集",
+  "description": "系统默认的全局正则规则",
+  "rules": [],
+  "createdAt": 1777998120,
+  "updatedAt": 1777998120,
+  "version": 1,
+  "isSillyTavernFormat": false
+}
