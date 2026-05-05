@@ -33,50 +33,10 @@
       "identifier": "main"
     },
     {
-      "name": "Auxiliary Prompt",
-      "system_prompt": true,
-      "role": "system",
-      "content": "",
-      "identifier": "nsfw"
-    },
-    {
-      "identifier": "dialogueExamples",
-      "name": "Chat Examples",
-      "system_prompt": true,
-      "marker": true
-    },
-    {
-      "name": "Post-History Instructions",
-      "system_prompt": true,
-      "role": "system",
-      "content": "",
-      "identifier": "jailbreak"
-    },
-    {
-      "identifier": "chatHistory",
-      "name": "Chat History",
-      "system_prompt": true,
-      "marker": true
-    },
-    {
-      "identifier": "worldInfoAfter",
-      "name": "World Info (after)",
-      "system_prompt": true,
-      "marker": true
-    },
-    {
       "identifier": "worldInfoBefore",
       "name": "World Info (before)",
       "system_prompt": true,
       "marker": true
-    },
-    {
-      "identifier": "enhanceDefinitions",
-      "role": "system",
-      "name": "Enhance Definitions",
-      "content": "If you have more knowledge of {{char}}, add to the character's lore and personality to enhance them but keep the Character Sheet's definitions absolute.",
-      "system_prompt": true,
-      "marker": false
     },
     {
       "identifier": "charDescription",
@@ -95,6 +55,46 @@
       "name": "Scenario",
       "system_prompt": true,
       "marker": true
+    },
+    {
+      "identifier": "enhanceDefinitions",
+      "role": "system",
+      "name": "Enhance Definitions",
+      "content": "If you have more knowledge of {{char}}, add to the character's lore and personality to enhance them but keep the Character Sheet's definitions absolute.",
+      "system_prompt": true,
+      "marker": false
+    },
+    {
+      "name": "Auxiliary Prompt",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "identifier": "nsfw"
+    },
+    {
+      "identifier": "worldInfoAfter",
+      "name": "World Info (after)",
+      "system_prompt": true,
+      "marker": true
+    },
+    {
+      "identifier": "dialogueExamples",
+      "name": "Chat Examples",
+      "system_prompt": true,
+      "marker": true
+    },
+    {
+      "identifier": "chatHistory",
+      "name": "Chat History",
+      "system_prompt": true,
+      "marker": true
+    },
+    {
+      "name": "Post-History Instructions",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "identifier": "jailbreak"
     },
     {
       "identifier": "personaDescription",
@@ -216,5 +216,7 @@
   "continue_postfix": " ",
   "seed": -1,
   "n": 1,
-  "updatedAt": 1777857993
+  "updatedAt": 1777857993,
+  "name": "Default",
+  "createdAt": 1777977985
 }

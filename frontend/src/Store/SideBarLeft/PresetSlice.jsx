@@ -231,35 +231,40 @@ const usePresetStore = create(
     presets: [...state.presets, preset]
   })),
 
-  // 保存当前设置为预设
+  // 保存当前设置为预设 - 使用 SillyTavern 标准格式
   saveCurrentAsPreset: async ({ name }) => {
     const state = get();
     try {
-      // 构建预设数据 - 使用内部专有结构
+      // 构建 SillyTavern 标准格式的预设数据
       const presetData = {
-        // GenerationPreset 部分 - 采样参数
-        id: `preset_${Date.now()}`,
+        // 基本参数 - 使用 SillyTavern 标准字段名
         name: name,
         temperature: state.parameters.temperature,
-        topP: state.parameters.top_p,
-        topK: state.parameters.top_k,
-        frequencyPenalty: state.parameters.frequency_penalty,
-        presencePenalty: state.parameters.presence_penalty,
-        maxLength: state.parameters.max_tokens,
-        isDefault: false,
+        frequency_penalty: state.parameters.frequency_penalty,
+        presence_penalty: state.parameters.presence_penalty,
+        top_p: state.parameters.top_p,
+        top_k: state.parameters.top_k,
+        max_tokens: state.parameters.max_tokens,
+        request_timeout: state.parameters.request_timeout || 60,
         
-        // PromptPresetView 部分 - prompt组件列表
-        characterId: 'global', // 全局预设，不绑定特定角色
-        entries: state.promptComponents.map((component, index) => ({
+        // SillyTavern 标准的 prompts 数组
+        prompts: state.promptComponents.map((component) => ({
           identifier: component.identifier,
           name: component.name,
-          enabled: component.enabled !== false,
           content: component.content || '',
-          order: index,
-          role: component.role === 0 ? 'system' : component.role === 1 ? 'user' : 'ai',
-          tokenCount: component.content ? component.content.length : 0,
-          isSystemNode: component.marker || false
-        }))
+          system_prompt: component.role === 0,
+          role: component.role === 0 ? 'system' : component.role === 1 ? 'user' : 'assistant',
+          enabled: component.enabled !== false
+        })),
+        
+        // prompt_order - SillyTavern 用于管理顺序和启用状态
+        prompt_order: [{
+          character_id: 'global',
+          order: state.promptComponents.map(component => ({
+            identifier: component.identifier,
+            enabled: component.enabled !== false
+          }))
+        }]
       };
 
       // 发送到后端
@@ -279,7 +284,7 @@ const usePresetStore = create(
 
       // 添加到本地预设列表
       const newPreset = {
-        id: presetData.id,
+        id: name, // 使用名称作为 ID
         name,
         description: '',
         component_count: state.promptComponents.length,
@@ -288,7 +293,7 @@ const usePresetStore = create(
 
       set((state) => ({
         presets: [...state.presets, newPreset],
-        selectedPreset: presetData.id
+        selectedPreset: name
       }));
 
       return result;

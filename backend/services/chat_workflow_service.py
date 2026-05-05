@@ -222,8 +222,12 @@ class ChatWorkflowService:
             floor = request_data.get("floor", 0)
             
             try:
-                from backend.services.token_usage_service import token_usage_service
-                from backend.models.internal import TokenUsageStatus
+                try:
+                    from backend.services.token_usage_service import token_usage_service
+                    from backend.models.internal import TokenUsageStatus
+                except ImportError:
+                    from services.token_usage_service import token_usage_service
+                    from models.internal import TokenUsageStatus
                 
                 await token_usage_service.record_usage(
                     chat_id=chat_id,
@@ -1110,8 +1114,12 @@ class ChatWorkflowService:
             floor = request_data.get("floor", 0)
             
             try:
-                from backend.services.token_usage_service import token_usage_service
-                from backend.models.internal import TokenUsageStatus
+                try:
+                    from backend.services.token_usage_service import token_usage_service
+                    from backend.models.internal import TokenUsageStatus
+                except ImportError:
+                    from services.token_usage_service import token_usage_service
+                    from models.internal import TokenUsageStatus
                 
                 # 估算 token 数量
                 prompt_tokens = len(str(prompt_messages)) // 4
