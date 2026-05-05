@@ -9,6 +9,17 @@ const ChatBox = () => {
   const messagesEndRef = useRef(null);
   const optionsRef = useRef(null);
   const chatSelectorRef = useRef(null);
+  const messagesContainerRef = useRef(null);  // ✅ 新增：消息容器引用
+  const isUserAtBottomRef = useRef(true);  // ✅ 新增：跟踪用户是否在底部
+  const contextMenuRef = useRef(null);  // ✅ 新增：右键菜单引用
+  
+  // ✅ 新增：右键菜单状态
+  const [contextMenu, setContextMenu] = React.useState({
+    visible: false,
+    x: 0,
+    y: 0,
+    message: null
+  });
 
   // ✅ 从 ChatBoxUIStore 获取 UI 状态
   const {
@@ -86,6 +97,26 @@ const ChatBox = () => {
     };
   }, [showChatSelector]);
 
+  // ✅ 点击外部关闭右键菜单
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(event.target)) {
+        closeContextMenu();
+      }
+    };
+
+    if (contextMenu.visible) {
+      document.addEventListener('mousedown', handleClickOutside);
+      // ✅ 添加滚动监听，防止滚动时菜单不关闭
+      document.addEventListener('scroll', closeContextMenu, true);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('scroll', closeContextMenu, true);
+    };
+  }, [contextMenu.visible]);
+
   const handleInputHeight = (e) => {
     const textarea = e.target;
     
@@ -114,14 +145,104 @@ const ChatBox = () => {
     }
   };
 
-  // 自动滚动到底部
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // 自动滚动到底部（智能滚动）
+  const scrollToBottom = (force = false) => {
+    // 只有在用户在底部或强制滚动时才执行
+    if (isUserAtBottomRef.current || force) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
+  // 检测用户是否在底部
+  const checkIfUserAtBottom = () => {
+    if (!messagesContainerRef.current) return true;
+    
+    const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
+    // 允许 20px 的误差范围
+    const isAtBottom = scrollHeight - scrollTop - clientHeight < 20;
+    isUserAtBottomRef.current = isAtBottom;
+    return isAtBottom;
+  };
+
+  // 监听消息容器的滚动事件
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    
+    const handleScroll = () => {
+      checkIfUserAtBottom();
+    };
+    
+    container.addEventListener('scroll', handleScroll);
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // 当消息变化时，智能滚动
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // ✅ 监听全局键盘事件 - 左右键切换 swipe 或触发重roll
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      // 如果正在输入框中输入，不处理
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') {
+        return;
+      }
+      
+      // 只处理左右方向键
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
+        return;
+      }
+      
+      e.preventDefault();
+      
+      // 找到最后一条 AI 消息
+      const lastAiMessage = [...messages].reverse().find(m => !m.is_user);
+      
+      if (!lastAiMessage) {
+        return;
+      }
+      
+      const hasSwipes = lastAiMessage.swipes && lastAiMessage.swipes.length > 0;
+      
+      if (e.key === 'ArrowLeft') {
+        // 左键：如果有 swipe，切换到上一个版本；否则不做任何操作
+        if (hasSwipes) {
+          const currentIndex = currentSwipeId[lastAiMessage.floor] !== undefined
+            ? currentSwipeId[lastAiMessage.floor]
+            : lastAiMessage.swipe_id;
+          
+          if (currentIndex > 0) {
+            handleSwipeChange(lastAiMessage.floor, -1);
+          }
+        }
+        // 如果没有 swipe，左键不做任何操作
+      } else if (e.key === 'ArrowRight') {
+        // 右键：如果有 swipe 且不是最后一个版本，切换到下一个版本；否则触发重roll
+        if (hasSwipes) {
+          const currentIndex = currentSwipeId[lastAiMessage.floor] !== undefined
+            ? currentSwipeId[lastAiMessage.floor]
+            : lastAiMessage.swipe_id;
+          
+          if (currentIndex < lastAiMessage.swipes.length - 1) {
+            handleSwipeChange(lastAiMessage.floor, 1);
+          } else {
+            // 已在最后一个版本，触发重roll
+            console.log('[ChatBox] 已在最后一个版本，触发重roll（发送新消息）');
+            handleRerollMessage(lastAiMessage);
+          }
+        } else {
+          // 没有 swipe，直接触发重roll
+          console.log('[ChatBox] 没有 swipe，触发重roll（发送新消息）');
+          handleRerollMessage(lastAiMessage);
+        }
+      }
+    };
+    
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [messages, currentSwipeId]);
 
   // 处理编辑消息
   const handleEdit = (message) => {
@@ -152,6 +273,109 @@ const ChatBox = () => {
       if (newIndex >= 0 && newIndex < message.swipes.length) {
         setCurrentSwipeId({ [messageId]: newIndex }); // ✅ 使用 store 方法
       }
+    }
+  };
+
+  // ✅ 新增：右键菜单处理
+  const handleContextMenu = (e, message) => {
+    e.preventDefault();
+    setContextMenu({
+      visible: true,
+      x: e.clientX,
+      y: e.clientY,
+      message: message
+    });
+  };
+
+  // ✅ 关闭右键菜单
+  const closeContextMenu = () => {
+    setContextMenu({ visible: false, x: 0, y: 0, message: null });
+  };
+
+  // ✅ 复制消息内容
+  const handleCopyMessage = async (message) => {
+    try {
+      await navigator.clipboard.writeText(message.mes);
+      console.log('[ChatBox] 消息已复制到剪贴板');
+      closeContextMenu();
+    } catch (err) {
+      console.error('[ChatBox] 复制失败:', err);
+      alert('复制失败');
+    }
+  };
+
+  // ✅ 删除消息
+  const handleDeleteMessage = async (message) => {
+    if (!confirm(`确定要删除这条消息吗？`)) {
+      closeContextMenu();
+      return;
+    }
+    
+    try {
+      const { deleteMessage } = useChatBoxStore.getState();
+      await deleteMessage(message.floor);
+      console.log('[ChatBox] 消息已删除');
+      closeContextMenu();
+    } catch (err) {
+      console.error('[ChatBox] 删除失败:', err);
+      alert('删除失败');
+    }
+  };
+
+  // ✅ 从右键菜单编辑
+  const handleEditFromContext = (message) => {
+    startEditing(message.floor, message.mes);
+    closeContextMenu();
+  };
+
+  // ✅ 重roll消息（重新生成）- 在目标消息的swipe数组中添加新版本
+  const handleRerollMessage = async (message) => {
+    // 只有 AI 消息才能重roll
+    if (message.is_user) {
+      closeContextMenu();
+      return;
+    }
+    
+    try {
+      const { currentRole, currentChat, wsConnection } = useChatBoxStore.getState();
+      
+      if (!currentRole || !currentChat) {
+        alert('请先选择角色和聊天');
+        closeContextMenu();
+        return;
+      }
+      
+      // 获取上一条用户消息
+      const messageIndex = messages.findIndex(m => m.floor === message.floor);
+      let userMessage = null;
+      
+      // 向前查找最近的用户消息
+      for (let i = messageIndex - 1; i >= 0; i--) {
+        if (messages[i].is_user) {
+          userMessage = messages[i];
+          break;
+        }
+      }
+      
+      if (!userMessage) {
+        alert('找不到上一条用户消息');
+        closeContextMenu();
+        return;
+      }
+      
+      console.log('[ChatBox] 重roll消息，使用用户输入:', userMessage.mes);
+      console.log('[ChatBox] 目标消息 floor:', message.floor);
+      
+      // 关闭菜单
+      closeContextMenu();
+      
+      // ✅ 调用 sendMessage，传入 targetFloor 参数，在目标消息的swipe数组中添加新版本
+      const { sendMessage } = useChatBoxStore.getState();
+      await sendMessage(userMessage.mes, message.floor);  // ✅ 传入 targetFloor
+      
+    } catch (err) {
+      console.error('[ChatBox] 重roll失败:', err);
+      alert('重roll失败: ' + err.message);
     }
   };
 
@@ -268,28 +492,16 @@ const ChatBox = () => {
     const uniqueKey = message.id || `${message.floor}-${index}`;
   
     return (
-      <div key={uniqueKey} className={`message ${isUser ? 'user' : 'ai'}`}>
+      <div 
+        key={uniqueKey} 
+        className={`message ${isUser ? 'user' : 'ai'}`}
+        onContextMenu={(e) => handleContextMenu(e, message)}  // ✅ 添加右键菜单
+      >
         <div className="message-container">
           <div className="message-header">
             <span className="message-name">{displayName}</span>
             <span className="message-id">#{message.floor}</span>
-            <div className="message-toolbar">
-              <div className="toolbar-buttons">
-                <button
-                  className="toolbar-button"
-                  onClick={() => handleEdit(message)}
-                  title="编辑"
-                >
-                  ✎
-                </button>
-                <button
-                  className="toolbar-button"
-                  title="更多"
-                >
-                  •••
-                </button>
-              </div>
-            </div>
+            {/* ✅ 移除工具栏按钮，改用右键菜单 */}
           </div>
           <div className="message-content">
             {isEditing ? (
@@ -339,22 +551,25 @@ const ChatBox = () => {
                 ) : (
                   <div className="plain-text">{currentMes}</div>
                 )}
-                {hasSwipes && !isUser && isLatestMessage && (
+                {/* ✅ Swipe 控制按钮 - 所有有 swipe 的 AI 消息都显示 */}
+                {hasSwipes && !isUser && (
                   <div className="swipe-controls">
                     <button
                       className="swipe-button"
                       onClick={() => handleSwipeChange(message.floor, -1)}
                       disabled={currentSwipeIndex === 0}
+                      title="上一个版本"
                     >
                       ◀
                     </button>
-                    <span className="swipe-counter">
+                    <span className="swipe-counter" title={`共 ${message.swipes.length} 个版本`}>
                       {currentSwipeIndex + 1}/{message.swipes.length}
                     </span>
                     <button
                       className="swipe-button"
                       onClick={() => handleSwipeChange(message.floor, 1)}
                       disabled={currentSwipeIndex === message.swipes.length - 1}
+                      title="下一个版本"
                     >
                       ▶
                     </button>
@@ -370,7 +585,7 @@ const ChatBox = () => {
 
   return (
     <div className="chat-box">
-      <div className="chat-messages">
+      <div className="chat-messages" ref={messagesContainerRef}>
         {isLoading ? (
           <div className="loading">加载中...</div>
         ) : error ? (
@@ -544,6 +759,45 @@ const ChatBox = () => {
                   <p>暂无聊天记录</p>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* ✅ 右键菜单 */}
+      {contextMenu.visible && contextMenu.message && (
+        <div 
+          className="context-menu-overlay"
+          onClick={closeContextMenu}
+        >
+          <div 
+            className="context-menu"
+            ref={contextMenuRef}
+            style={{ 
+              left: `${contextMenu.x}px`, 
+              top: `${contextMenu.y}px` 
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="context-menu-item" onClick={() => handleEditFromContext(contextMenu.message)}>
+              <span className="menu-icon">✎</span>
+              <span className="menu-label">编辑</span>
+            </div>
+            <div className="context-menu-item" onClick={() => handleCopyMessage(contextMenu.message)}>
+              <span className="menu-icon">📋</span>
+              <span className="menu-label">复制</span>
+            </div>
+            {/* ✅ 只有 AI 消息才显示重roll选项 */}
+            {!contextMenu.message.is_user && (
+              <div className="context-menu-item" onClick={() => handleRerollMessage(contextMenu.message)}>
+                <span className="menu-icon">🔄</span>
+                <span className="menu-label">重roll</span>
+              </div>
+            )}
+            <div className="context-menu-divider"></div>
+            <div className="context-menu-item danger" onClick={() => handleDeleteMessage(contextMenu.message)}>
+              <span className="menu-icon">🗑️</span>
+              <span className="menu-label">删除</span>
             </div>
           </div>
         </div>

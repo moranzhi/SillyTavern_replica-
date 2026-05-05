@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useCallback, memo } from 'react'; /
 import { useCharacterStore, useCharacterCardUIStore } from '../../../../Store/SideBarLeft'; // ✅ 新增
 import useChatBoxStore from '../../../../Store/Mid/ChatBoxSlice';
 import useWorldBookStore from '../../../../Store/SideBarLeft/WorldBookSlice'; // 引入世界书 Store
+import useSideBarLeftStore from '../../../../Store/SideBarLeft/SideBarLeftSlice'; // ✅ 引入侧边栏 Store
 import './CharacterCard.css';
 
 // 优化的角色卡片项组件 - 使用 memo 和 useCallback
@@ -236,6 +237,12 @@ const CharacterCard = () => {
 
     try {
       await deleteCharacter(name);
+      
+      // ✅ 删除成功后自动切换到角色分页
+      const { setActiveTab } = useSideBarLeftStore.getState();
+      setActiveTab('character');
+      
+      console.log('[CharacterCard] 角色已删除，已切换到角色分页');
     } catch (err) {
       console.error('删除失败:', err);
     }

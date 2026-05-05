@@ -128,7 +128,7 @@ const useChatBoxStore = create(
         },
 
         // 发送消息
-        sendMessage: async (content) => {
+        sendMessage: async (content, targetFloor = null) => {
           const { messages, userName, characterName, currentRole, currentChat, options, wsConnection } = get();
 
           // ✅ 如果启用了自动掷骰子，处理内容
@@ -194,15 +194,22 @@ const useChatBoxStore = create(
             wsConnection.close();
           }
 
-          // 计算下一个楼层号
-          const nextFloor = get().getNextFloor(messages);
-
+          // ✅ 判断是重roll还是新消息（现在重roll也创建新消息）
+          const isReroll = targetFloor !== null;
+          
+          let userFloor, assistantFloor, nextFloor;
+          
+          // ✅ 重roll模式也创建新消息，而不是更新现有消息
+          nextFloor = get().getNextFloor(messages);
+          userFloor = nextFloor;
+          assistantFloor = nextFloor + 1;
+          
           set({
             isGenerating: true,
             wsConnection: null,  // 重置连接
             messages: [...messages, {
-              id: Date.now(),
-              floor: nextFloor,
+              id: `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,  // ✅ 使用唯一ID
+              floor: userFloor,
               mes: processedContent,  // 使用处理后的内容
               is_user: true,
               name: userName || 'User',
@@ -235,9 +242,11 @@ const useChatBoxStore = create(
             // 保存WebSocket连接到store
             set({ wsConnection: ws });
 
-            // 添加一个空的助手消息，稍后会更新
-            const newMessageId = Date.now();
-            const assistantFloor = nextFloor + 1; // 助手消息的楼层是用户消息楼层+1
+            // ✅ 根据模式处理 AI 消息
+            let newMessageId;
+            
+            // ✅ 正常模式：添加一个空的助手消息，稍后会更新
+            newMessageId = `ai_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;  // ✅ 使用唯一ID
             set((state) => ({
               messages: [...state.messages, {
                 id: newMessageId,
@@ -246,7 +255,8 @@ const useChatBoxStore = create(
                 is_user: false,
                 name: characterName || 'Assistant',
                 sendDate: new Date().toISOString()
-              }]
+              }],
+              isGenerating: true
             }));
 
             let assistantMessage = '';
@@ -284,6 +294,8 @@ const useChatBoxStore = create(
                 
                 // 处理流式数据块
                 assistantMessage += data.content;
+                
+                // ✅ 更新新创建的消息
                 set((state) => ({
                   messages: state.messages.map((msg) =>
                     msg.id === newMessageId ? { ...msg, mes: assistantMessage } : msg
@@ -345,6 +357,7 @@ const useChatBoxStore = create(
                 console.log('\n[WebSocket] ✅ 收到完成信号');
                 console.log('  - 总 Chunks:', chunkCount);
                 console.log('  - 消息长度:', assistantMessage.length);
+                
                 // 完成响应
                 isStreamComplete = true;
                 ws.close();
@@ -382,7 +395,10 @@ const useChatBoxStore = create(
 
             // 发送请求到WebSocket（确保连接已建立）
             const sendAfterConnect = () => {
+              console.log('[WebSocket] 📤 sendAfterConnect 被调用, readyState:', ws.readyState);
+              
               if (ws.readyState === WebSocket.OPEN) {
+                console.log('[WebSocket] ✅ 连接已打开，准备发送消息');
                 // ✅ 获取 API 配置
                 const apiConfigData = {
                   api_url: apiConfigStore.currentProfile?.apis?.mainLLM?.apiUrl || '',
@@ -393,6 +409,7 @@ const useChatBoxStore = create(
                 console.log('\n' + '-'.repeat(80));
                 console.log('[WebSocket] 📤 发送消息:');
                 console.log('  - Floor:', nextFloor);
+                console.log('  - Mode:', isReroll ? '🔄 Reroll (新消息)' : '➕ New Message');
                 console.log('  - Role:', currentRole);
                 console.log('  - Chat:', actualChat);
                 console.log('  - Stream:', options.streamOutput);
@@ -401,8 +418,9 @@ const useChatBoxStore = create(
                 console.log('  - Current Profile:', apiConfigStore.currentProfile);
                 console.log('-'.repeat(80) + '\n');
                 
-                ws.send(JSON.stringify({
-                  floor: nextFloor,
+                // ✅ 实际发送消息
+                const messageData = JSON.stringify({
+                  floor: nextFloor,  // ✅ 总是使用 nextFloor，因为重roll也创建新消息
                   mes: processedContent,  // 使用处理后的内容
                   is_user: true,
                   currentRole: currentRole,
@@ -452,7 +470,11 @@ const useChatBoxStore = create(
                   // ✅ 时间戳（用于冲突解决）
                   timestamp: Date.now(),
                   stream: options.streamOutput
-                }));
+                });
+                
+                console.log('[WebSocket] 📤 正在发送消息，数据长度:', messageData.length);
+                ws.send(messageData);
+                console.log('[WebSocket] ✅ 消息已发送');
               } else if (ws.readyState === WebSocket.CONNECTING) {
                 // 如果正在连接，继续等待
                 console.log('[WebSocket] 等待连接...', { readyState: ws.readyState });

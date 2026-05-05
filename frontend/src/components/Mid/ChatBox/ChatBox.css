@@ -138,6 +138,7 @@
 
 .message-content {
   position: relative;
+  min-height: calc(1lh + var(--spacing-xs) * 2); /* ✅ 确保编辑时保持高度 */
 }
 
 .bubble {
@@ -171,22 +172,24 @@
   flex-direction: column;
   gap: var(--spacing-md);
   width: 100%;
+  min-height: calc(1lh + var(--spacing-xs) * 2); /* ✅ 至少保持一行文本的高度 */
 }
 
 .edit-textarea {
   width: 100%;
-  min-height: auto; /* 自适应内容高度 */
+  min-height: calc(1lh + var(--spacing-xs) * 2); /* ✅ 与 bubble 的 padding 保持一致 */
   max-height: none; /* 不限制最大高度 */
   padding: var(--spacing-xs) 0; /* 与 bubble 保持一致 */
-  border: none; /* 去掉边框 */
-  border-radius: 0;
+  border: 2px solid var(--color-accent); /* ✅ 添加边框提示编辑状态 */
+  border-radius: var(--radius-sm);
   resize: vertical;
   font-family: inherit;
   font-size: 1rem;
   line-height: 1.7;
-  background-color: transparent; /* 透明背景 */
+  background-color: rgba(102, 126, 234, 0.05); /* ✅ 轻微背景色区分编辑状态 */
   color: var(--color-text-primary);
   outline: none;
+  box-sizing: border-box; /* ✅ 确保宽度计算正确 */
 }
 
 .edit-textarea:focus {
@@ -234,33 +237,65 @@
 .swipe-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  justify-content: center;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+  justify-content: space-between; /* ✅ 左右分布 */
+  padding: 0 var(--spacing-xs); /* ✅ 减少内边距 */
+  width: 100%; /* ✅ 占满宽度 */
+  position: relative;
 }
 
 .swipe-button {
-  background: none;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15); /* ✅ 半透明背景 */
+  backdrop-filter: blur(8px); /* ✅ 毛玻璃效果 */
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  padding: 2px 8px;
-  font-size: 0.8rem;
-  transition: background-color 0.2s;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  transition: all 0.2s ease;
+  min-width: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.7; /* ✅ 默认半透明 */
+}
+
+/* 深色主题下的 swipe 按钮 */
+[data-color-theme='dark'] .swipe-button {
+  background: rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .swipe-button:hover:not(:disabled) {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: rgba(102, 126, 234, 0.2); /* ✅ hover 时更明显 */
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  opacity: 1; /* ✅ hover 时完全不透明 */
+}
+
+.swipe-button:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .swipe-button:disabled {
-  opacity: 0.5;
+  opacity: 0.3;
   cursor: not-allowed;
+  background-color: rgba(0, 0, 0, 0.05);
 }
 
 .swipe-counter {
-  font-size: 0.8rem;
-  color: #666;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  min-width: 50px;
+  text-align: center;
+  padding: 2px 8px;
+  background-color: rgba(0, 0, 0, 0.05);
+  border-radius: var(--radius-sm);
 }
 
 /* ==================== Input Area - Fixed at Bottom ==================== */
@@ -721,3 +756,5 @@
   margin: 0;
   font-size: 0.9rem;
 }
+
+/* ✅ 右键菜单样式已移至全局 context-menu.css */

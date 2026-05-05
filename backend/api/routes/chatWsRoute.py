@@ -49,7 +49,9 @@ async def websocket_chat_endpoint(
     try:
         while True:
             # 1. 接收前端消息
+            print(f"[WebSocket] ⏳ 等待接收消息...")
             data = await websocket.receive_text()
+            print(f"[WebSocket] ✅ 收到消息，长度: {len(data)}")
             request_data = json.loads(data)
             
             # ✅ 检查是否是取消任务的请求

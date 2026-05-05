@@ -21,6 +21,7 @@
   --z-tooltip: 1200;
   --z-chat-actions: 1000;
   --z-character-preview: 1000;
+  --z-context-menu: 1500;  /* ✅ 右键菜单 */
   
   /* ==================== 弹窗层 (10000-19999) ==================== */
   --z-modal-overlay: 10000;

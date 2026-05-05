@@ -2,6 +2,7 @@
 @import './styles/variables.css';
 @import './styles/reset.css';
 @import './styles/z-index.css'; /* ✅ Z-Index 层级规范 */
+@import './styles/context-menu.css'; /* ✅ 右键菜单通用样式 */
 
 /* ==================== Main Layout ==================== */
 .app {
