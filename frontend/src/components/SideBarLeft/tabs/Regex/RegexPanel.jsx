@@ -26,7 +26,7 @@ const RegexPanel = () => {
     findRegex: '',
     replaceString: '',
     trimStrings: [],
-    placement: [1], // 默认 AI输出 (注意：0=System, 1=AI Output, 2=User Input)
+    placement: [2], // 默认 AI输出 (SillyTavern 标准：0=System, 1=User Input, 2=AI Output)
     disabled: false,
     markdownOnly: false,
     promptOnly: false,
@@ -36,14 +36,14 @@ const RegexPanel = () => {
     maxDepth: null
   });
 
-  // 作用范围选项（修正顺序）
+  // 作用范围选项（SillyTavern 官方标准）
   const placementOptions = [
-    { value: 0, label: '系统提示词' },
-    { value: 1, label: 'AI输出' },
-    { value: 2, label: '用户输入' },
-    { value: 3, label: '快捷命令' },
-    { value: 4, label: '世界信息' },
-    { value: 5, label: '推理' }
+    { value: 0, label: '系统提示词' },    // System Prompt
+    { value: 1, label: '用户输入' },      // User Input
+    { value: 2, label: 'AI输出' },        // AI Output
+    { value: 3, label: '快捷命令' },      // Quick Reply
+    { value: 4, label: '世界信息' },      // World Info
+    { value: 5, label: '推理' }           // Reasoning/Thinking
   ];
 
   // 替换模式选项
@@ -115,7 +115,7 @@ const RegexPanel = () => {
       findRegex: '',
       replaceString: '',
       trimStrings: [],
-      placement: [1],
+      placement: [2],  // 默认 AI Output
       disabled: false,
       markdownOnly: false,
       promptOnly: false,
@@ -160,7 +160,6 @@ const RegexPanel = () => {
       const data = await response.json();
       
       if (data.success) {
-        alert('规则保存成功！');
         setShowEditor(false);
         if (scope === 'preset') {
           fetchPresetRulesets(selectedPreset);
@@ -334,11 +333,11 @@ const RegexPanel = () => {
               />
             </div>
 
-            {/* 作用范围和其他选项 */}
-            <div className="form-row">
+            {/* 作用范围和其他选项 - 紧凑布局 */}
+            <div className="form-row compact-options">
               <div className="form-section">
                 <h4>作用范围</h4>
-                <div className="checkbox-group">
+                <div className="checkbox-group compact">
                   {placementOptions.map(opt => (
                     <label key={opt.value} className="checkbox-item">
                       <input
@@ -354,8 +353,8 @@ const RegexPanel = () => {
 
               <div className="form-section">
                 <h4>其他选项</h4>
-                <div className="checkbox-group">
-                  <label className="checkbox-item">
+                <div className="checkbox-group compact">
+                  <label className="checkbox-item" title="禁用此规则，使其不生效">
                     <input
                       type="checkbox"
                       checked={formData.disabled}
@@ -363,29 +362,29 @@ const RegexPanel = () => {
                     />
                     <span>已禁用</span>
                   </label>
-                  <label className="checkbox-item">
+                  <label className="checkbox-item" title="用户编辑消息时也重新应用此规则">
                     <input
                       type="checkbox"
                       checked={formData.runOnEdit}
                       onChange={(e) => updateFormField('runOnEdit', e.target.checked)}
                     />
-                    <span>在编辑时运行</span>
+                    <span>编辑时运行</span>
                   </label>
-                  <label className="checkbox-item">
+                  <label className="checkbox-item" title="勾选后：只在前端显示时应用正则，不修改存储的原始数据">
                     <input
                       type="checkbox"
                       checked={formData.markdownOnly}
                       onChange={(e) => updateFormField('markdownOnly', e.target.checked)}
                     />
-                    <span>仅格式显示</span>
+                    <span>仅影响显示</span>
                   </label>
-                  <label className="checkbox-item">
+                  <label className="checkbox-item" title="勾选后：只在发送给LLM时应用正则，不修改存储的原始数据">
                     <input
                       type="checkbox"
                       checked={formData.promptOnly}
                       onChange={(e) => updateFormField('promptOnly', e.target.checked)}
                     />
-                    <span>仅格式提示词</span>
+                    <span>仅影响提示词</span>
                   </label>
                 </div>
               </div>
@@ -480,9 +479,9 @@ const RegexPanel = () => {
                     <div className="rule-info">
                       <span className="rule-name">{rule.scriptName}</span>
                       <div className="rule-badges">
-                        {rule.disabled && <span className="rule-badge disabled">已禁用</span>}
-                        {rule.promptOnly && <span className="rule-badge prompt">仅提示词</span>}
-                        {rule.markdownOnly && <span className="rule-badge markdown">仅格式</span>}
+                        {rule.disabled && <span className="rule-badge disabled" title="此规则已禁用">已禁用</span>}
+                        {rule.promptOnly && <span className="rule-badge prompt" title="不影响显示给用户的内容">不影响显示</span>}
+                        {rule.markdownOnly && <span className="rule-badge markdown" title="不影响发送给 AI 的内容">不影响发送</span>}
                       </div>
                     </div>
                     <div className="rule-actions">

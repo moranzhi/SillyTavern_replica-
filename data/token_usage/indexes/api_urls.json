@@ -1,10 +1,10 @@
 {
   "https://api.deepseek.com/v1": {
-    "totalPromptTokens": 9475,
-    "totalCompletionTokens": 2059,
-    "totalTokens": 11534,
-    "count": 12,
+    "totalPromptTokens": 13890,
+    "totalCompletionTokens": 4435,
+    "totalTokens": 18325,
+    "count": 14,
     "firstUsed": 1777984056,
-    "lastUsed": 1777998427
+    "lastUsed": 1778167133
   }
 }

@@ -4,5 +4,17 @@
     "completionTokens": 2059,
     "totalTokens": 11534,
     "count": 12
+  },
+  "2026-05-06": {
+    "promptTokens": 1977,
+    "completionTokens": 1104,
+    "totalTokens": 3081,
+    "count": 1
+  },
+  "2026-05-07": {
+    "promptTokens": 2438,
+    "completionTokens": 1272,
+    "totalTokens": 3710,
+    "count": 1
   }
 }

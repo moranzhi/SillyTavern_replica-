@@ -389,6 +389,35 @@ async def _save_messages(
     try:
         from datetime import datetime
         
+        # ✅ 应用双 false 的正则规则（永久修改存储数据）
+        from services.regex_service import regex_service
+        from models.regex_rules import RegexPlacement
+        
+        # 获取预设名称
+        preset_config = request_data.get("presetConfig", {})
+        preset_name = preset_config.get("selectedPreset")
+        
+        # 计算消息深度
+        floor = request_data.get("floor", 0)
+        message_depth = 0  # AI 回复是最新消息，深度为 0
+        
+        # ✅ 应用 AI Output 正则规则（placement=2）
+        # 只应用双 false 的规则（markdownOnly=false 且 promptOnly=false）
+        processed_ai_response = regex_service.apply_rules_by_placement(
+            text=ai_response,
+            placement=RegexPlacement.AI_OUTPUT.value,
+            character_name=role_name,
+            preset_name=preset_name,
+            message_depth=message_depth,
+            is_for_llm=False,  # ✅ 不是发送给 LLM，是保存数据
+            is_markdown_rendered=False  # ✅ 不是 Markdown 渲染后
+        )
+        
+        # 如果处理后的内容与原始内容不同，说明有双 false 规则被应用
+        if processed_ai_response != ai_response:
+            print(f"[Regex] ✅ 已应用双 false 正则规则（永久修改存储数据）")
+            ai_response = processed_ai_response
+        
         # ✅ 检查是否是重roll模式（targetFloor 存在且不为 null）
         target_floor = request_data.get("floor")
         is_reroll = target_floor is not None

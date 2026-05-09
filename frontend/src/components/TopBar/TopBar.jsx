@@ -20,8 +20,8 @@ const Toolbar = () => {
     setColorTheme
   } = useAppLayoutStore();
   
-  // ✅ 从 UserStore 获取用户角色
-  const { currentUserRole } = useUserStore();
+  // ✅ 从 UserStore 获取用户角色和方法
+  const { currentUserRole, userRoles, updateRoleName, updateRoleDescription, selectUserRole, addUserRole } = useUserStore();
   
   // 从 Store 获取全局世界书
   const { globalWorldBooks } = useWorldBookStore();
@@ -212,6 +212,57 @@ const Toolbar = () => {
           </div>
         </div>
       </div>
+
+      {/* ✅ 用户角色设置面板 */}
+      {activePanel === 'currentRole' && (
+        <div className="panel-overlay" ref={panelRef}>
+          <div className="panel-content">
+            <div className="panel-header">
+              <h3>👤 用户角色</h3>
+              <button className="close-panel-button" onClick={handleClosePanel} title="关闭">
+                ✕
+              </button>
+            </div>
+            <div className="panel-body">
+              <div className="settings-section">
+                <h4>选择角色</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {userRoles.map((role) => (
+                    <div
+                      key={role.id}
+                      onClick={() => selectUserRole(role.id)}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '6px',
+                        border: currentUserRole.name === role.name ? '2px solid var(--color-primary)' : '1px solid var(--border-color)',
+                        background: currentUserRole.name === role.name ? 'rgba(var(--color-primary-rgb), 0.1)' : 'var(--color-bg-secondary)',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      <div style={{ fontWeight: '600', marginBottom: '4px', color: 'var(--color-text-primary)' }}>
+                        {role.name}
+                      </div>
+                      <div style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+                        {role.description || '无描述'}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                
+                <div className="setting-section" style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid var(--border-color)' }}>
+                  <h4>💡 说明</h4>
+                  <ul style={{ margin: 0, paddingLeft: '20px', color: 'var(--color-text-secondary)', fontSize: '13px', lineHeight: '1.6' }}>
+                    <li>点击角色即可切换当前使用的用户角色</li>
+                    <li>角色描述会自动用于预设的 <code>personaDescription</code> 组件</li>
+                    <li>设置会自动保存到浏览器本地存储</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 全局世界书面板 - 使用条件渲染优化 */}
       {activePanel === 'worldBook' && (

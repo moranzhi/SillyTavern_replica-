@@ -448,6 +448,12 @@
   margin-bottom: 16px;
 }
 
+/* 紧凑选项布局 */
+.form-row.compact-options {
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 .form-section h4 {
   margin: 0 0 8px 0;
   font-size: 14px;
@@ -461,6 +467,13 @@
   gap: 8px;
 }
 
+/* 紧凑的 checkbox 组 - 使用网格布局 */
+.checkbox-group.compact {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+}
+
 .checkbox-item {
   display: flex;
   align-items: center;
@@ -468,6 +481,12 @@
   cursor: pointer;
   font-size: 13px;
   color: var(--color-text-secondary);
+  padding: 4px 0;
+}
+
+.checkbox-group.compact .checkbox-item {
+  padding: 2px 0;
+  font-size: 12px;
 }
 
 .checkbox-item input[type="checkbox"] {

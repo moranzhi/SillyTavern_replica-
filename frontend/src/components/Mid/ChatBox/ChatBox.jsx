@@ -2,6 +2,7 @@
 import React, { useEffect, useRef } from 'react';
 import useChatBoxStore from '../../../Store/Mid/ChatBoxSlice';
 import useChatBoxUIStore from '../../../Store/Mid/ChatBoxUISlice'; // ✅ 新增
+import { processTextForDisplay } from '../../../hooks/useRegexProcessor'; // ✅ 修改：导入普通函数
 import MarkdownRenderer from '../../shared/MarkdownRenderer';
 import './ChatBox.css';
 
@@ -60,6 +61,47 @@ const ChatBox = () => {
     toggleOption,
     cycleRenderMode  // ✅ 新增：切换渲染模式
   } = useChatBoxStore();
+
+  // ✅ 新增：存储处理后的消息内容
+  const [processedMessages, setProcessedMessages] = React.useState({});
+  
+  // ✅ 当消息变化时，预处理正则规则
+  React.useEffect(() => {
+    const processMessages = async () => {
+      const processed = {};
+      
+      for (const message of messages) {
+        if (!message.is_user && message.mes) {
+          // 计算消息深度
+          const messageDepth = messages.length > 0 
+            ? messages[messages.length - 1].floor - message.floor 
+            : 0;
+          
+          try {
+            // 异步处理正则规则
+            const displayText = await processTextForDisplay(
+              message.mes, 
+              messageDepth, 
+              message.is_user
+            );
+            processed[message.floor] = displayText;
+          } catch (error) {
+            console.error('[ChatBox] 正则处理失败:', error);
+            processed[message.floor] = message.mes;
+          }
+        } else {
+          // 用户消息或空消息直接使用原文
+          processed[message.floor] = message.mes;
+        }
+      }
+      
+      setProcessedMessages(processed);
+    };
+    
+    if (messages.length > 0) {
+      processMessages();
+    }
+  }, [messages]);
 
   // 点击外部关闭选项面板
   useEffect(() => {
@@ -278,6 +320,10 @@ const ChatBox = () => {
       if (newIndex >= 0 && newIndex < message.swipes.length) {
         // ✅ 合并更新，保留其他楼层的 swipe 状态
         setCurrentSwipeId({ ...currentSwipeId, [messageId]: newIndex });
+      } else if (direction === 1 && newIndex >= message.swipes.length) {
+        // ✅ 当尝试切换到超出最后一个版本时，触发重roll（添加新swipe）
+        console.log('[ChatBox] 右键点击最后一个版本，触发重roll');
+        handleRerollMessage(message);
       }
     }
   };
@@ -382,6 +428,60 @@ const ChatBox = () => {
     } catch (err) {
       console.error('[ChatBox] 重roll失败:', err);
       alert('重roll失败: ' + err.message);
+    }
+  };
+
+  // ✅ 分支功能：创建新的聊天记录
+  const handleBranchChat = async (message) => {
+    try {
+      const { currentRole, currentChat, setChatBoxRoleAndChat } = useChatBoxStore.getState();
+      
+      if (!currentRole || !currentChat) {
+        alert('请先选择角色和聊天');
+        closeContextMenu();
+        return;
+      }
+      
+      if (!confirm(`确定要从楼层 #${message.floor} 创建分支吗？\n这将复制该楼层及之前的所有内容到一个新的聊天记录。`)) {
+        closeContextMenu();
+        return;
+      }
+      
+      console.log('[ChatBox] 创建分支，目标楼层:', message.floor);
+      
+      // 调用后端 API 创建分支
+      const response = await fetch(
+        `/api/chat/${encodeURIComponent(currentRole)}/${encodeURIComponent(currentChat)}/branch`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            target_floor: message.floor
+          })
+        }
+      );
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || '创建分支失败');
+      }
+      
+      const result = await response.json();
+      console.log('[ChatBox] 分支创建成功:', result);
+      
+      // 关闭菜单
+      closeContextMenu();
+      
+      // 切换到新的聊天记录
+      setChatBoxRoleAndChat(currentRole, result.new_chat_name);
+      
+      alert(`分支创建成功！\n新聊天: ${result.new_chat_name}\n消息数: ${result.message_count}`);
+      
+    } catch (err) {
+      console.error('[ChatBox] 创建分支失败:', err);
+      alert('创建分支失败: ' + err.message);
     }
   };
 
@@ -538,12 +638,46 @@ const ChatBox = () => {
     // ✅ 使用 id 或组合 key 确保唯一性
     const uniqueKey = message.id || `${message.floor}-${index}`;
   
+    // ✅ 判断是否为最后一条消息（最后一楼）
+    const isLastMessage = messages.length > 0 && message.floor === messages[messages.length - 1].floor;
+  
+    // 计算消息深度（从最新消息开始计数）
+    const messageDepth = messages.length > 0 ? messages[messages.length - 1].floor - message.floor : 0;
+      
+    // ✅ 使用预处理后的消息内容（已应用 markdownOnly 正则）
+    const displayMes = processedMessages[message.floor] || currentMes;
+      
     return (
       <div 
         key={uniqueKey} 
         className={`message ${isUser ? 'user' : 'ai'}`}
         onContextMenu={(e) => handleContextMenu(e, message)}  // ✅ 添加右键菜单
       >
+        {/* ✅ Swipe 控制按钮 - 仅在最后一楼显示 */}
+        {hasSwipes && !isUser && isLastMessage && (
+          <div className="swipe-controls-absolute">
+            <button
+              className="swipe-button-side"
+              onClick={() => handleSwipeChange(message.floor, -1)}
+              disabled={currentSwipeIndex === 0}
+              title="上一个版本"
+            >
+              ◀
+            </button>
+            <span className="swipe-counter-side" title={`共 ${message.swipes.length} 个版本`}>
+              {currentSwipeIndex + 1}/{message.swipes.length}
+            </span>
+            <button
+              className="swipe-button-side"
+              onClick={() => handleSwipeChange(message.floor, 1)}
+              disabled={false}  // ✅ 始终启用，最后一个版本时点击会触发重roll
+              title={currentSwipeIndex === message.swipes.length - 1 ? "生成新版本（重roll）" : "下一个版本"}
+            >
+              ▶
+            </button>
+          </div>
+        )}
+          
         <div className="message-container">
           <div className="message-header">
             <span className="message-name">{displayName}</span>
@@ -556,7 +690,7 @@ const ChatBox = () => {
                 <textarea
                   className="edit-textarea"
                   value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
+                  onChange={(e) => updateEditContent(e.target.value)}
                 />
                 <div className="edit-buttons">
                   <button
@@ -576,51 +710,24 @@ const ChatBox = () => {
             ) : (
               <div className="bubble">
                 {options.renderMode === 'html' && !isUser ? (
-                  // ✅ 智能 HTML 渲染：检测是否为纯文本，自动转换换行符
-                  <div dangerouslySetInnerHTML={{ 
-                    __html: (() => {
-                      // 检测是否包含 HTML 标签
-                      const hasHtmlTags = /<[a-z][\s\S]*>/i.test(currentMes);
-                      if (hasHtmlTags) {
-                        // 如果已有 HTML 标签，直接返回
-                        return currentMes;
-                      }
-                      // 如果是纯文本，将换行符转换为 <br>
-                      return currentMes
-                        .replace(/&/g, '&amp;')
-                        .replace(/</g, '&lt;')
-                        .replace(/>/g, '&gt;')
-                        .replace(/\n/g, '<br>');
-                    })()
-                  }} />
+                  // ✅ HTML 渲染：只在检测到 HTML 标签时使用 dangerouslySetInnerHTML
+                  // ✅ 如果是纯文本，使用 plain-text 模式显示（保留原始格式）
+                  (() => {
+                    const hasHtmlTags = /<[a-z][\s\S]*>/i.test(displayMes);
+                    if (hasHtmlTags) {
+                      // 如果包含 HTML 标签，直接渲染
+                      return <div dangerouslySetInnerHTML={{ __html: displayMes }} />;
+                    } else {
+                      // 如果是纯文本，使用 pre-wrap 保留换行和空格
+                      return <div className="plain-text">{displayMes}</div>;
+                    }
+                  })()
                 ) : options.renderMode === 'markdown' ? (
-                  <MarkdownRenderer content={currentMes} />
+                  // ✅ 使用 displayMes（已应用 markdownOnly 正则）
+                  <MarkdownRenderer content={displayMes} />
                 ) : (
-                  <div className="plain-text">{currentMes}</div>
-                )}
-                {/* ✅ Swipe 控制按钮 - 所有有 swipe 的 AI 消息都显示 */}
-                {hasSwipes && !isUser && (
-                  <div className="swipe-controls">
-                    <button
-                      className="swipe-button"
-                      onClick={() => handleSwipeChange(message.floor, -1)}
-                      disabled={currentSwipeIndex === 0}
-                      title="上一个版本"
-                    >
-                      ◀
-                    </button>
-                    <span className="swipe-counter" title={`共 ${message.swipes.length} 个版本`}>
-                      {currentSwipeIndex + 1}/{message.swipes.length}
-                    </span>
-                    <button
-                      className="swipe-button"
-                      onClick={() => handleSwipeChange(message.floor, 1)}
-                      disabled={currentSwipeIndex === message.swipes.length - 1}
-                      title="下一个版本"
-                    >
-                      ▶
-                    </button>
-                  </div>
+                  // ✅ 纯文本模式
+                  <div className="plain-text">{displayMes}</div>
                 )}
               </div>
             )}
@@ -845,6 +952,11 @@ const ChatBox = () => {
                 <span className="menu-label">重roll</span>
               </div>
             )}
+            {/* ✅ 分支功能 - 所有消息都可以分支 */}
+            <div className="context-menu-item" onClick={() => handleBranchChat(contextMenu.message)}>
+              <span className="menu-icon">🌿</span>
+              <span className="menu-label">分支</span>
+            </div>
             <div className="context-menu-divider"></div>
             <div className="context-menu-item danger" onClick={() => handleDeleteMessage(contextMenu.message)}>
               <span className="menu-icon">🗑️</span>

@@ -42,6 +42,7 @@ const PresetPanel = () => {
 
   // 组件编辑状态
   const [editingComponentIndex, setEditingComponentIndex] = useState(-1);
+  const [editComponentName, setEditComponentName] = useState(''); // ✅ 新增：组件名称
   const [editComponentContent, setEditComponentContent] = useState('');
   const [editComponentRole, setEditComponentRole] = useState(0); // 0=system, 1=user, 2=ai
   const [isEditing, setIsEditing] = useState(false);
@@ -226,7 +227,7 @@ const PresetPanel = () => {
         throw new Error('Failed to update preset');
       }
 
-      alert('预设已保存！');
+      // ✅ 静默保存，不显示成功提示
     } catch (error) {
       console.error('保存预设失败:', error);
       alert('保存预设失败: ' + error.message);
@@ -283,15 +284,37 @@ const PresetPanel = () => {
   const handleEditPreset = async () => {
     if (editPresetId && editPresetName.trim()) {
       try {
-        await updatePresetName(editPresetId, editPresetName);
+        // ✅ 使用专门的重命名 API
+        const response = await fetch(`/api/presets/${editPresetId}/rename`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ newName: editPresetName })
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.detail || 'Failed to rename preset');
+        }
+
+        const result = await response.json();
+        
         setEditPresetId('');
         setEditPresetName('');
         setShowEditDialog(false);
+        
+        // ✅ 如果重命名后当前选中的预设 ID 变了，需要更新选中状态
+        if (selectedPreset === editPresetId && result.newName) {
+          setSelectedPreset(result.newName);
+        }
+        
         // 重新加载预设列表
+        setCurrentPage(1);
         fetchPresets();
       } catch (error) {
-        console.error('编辑预设名称失败:', error);
-        alert('编辑预设名称失败: ' + error.message);
+        console.error('重命名预设失败:', error);
+        alert('重命名预设失败: ' + error.message);
       }
     }
   };
@@ -609,7 +632,9 @@ const PresetPanel = () => {
   // 开始编辑组件
   const handleStartEditComponent = (index) => {
     setEditingComponentIndex(index);
+    setEditComponentName(promptComponents[index].name); // ✅ 初始化组件名称
     setEditComponentContent(promptComponents[index].content);
+    setEditComponentRole(promptComponents[index].role || 0);
     setIsEditing(true);
     setShowComponentEditDialog(true);
   };
@@ -631,16 +656,74 @@ const PresetPanel = () => {
     }
     
     setEditingComponentIndex(index);
+    setEditComponentName(component.name); // ✅ 初始化组件名称
+    setEditComponentRole(component.role || 0);
     setIsEditing(!component.marker); // 固定组件不可编辑
     setShowComponentEditDialog(true);
   };
 
   // 保存组件编辑
-  const handleSaveComponentEdit = () => {
+  const handleSaveComponentEdit = async () => {
     if (editingComponentIndex >= 0 && isEditing) {
-      updateComponent(editingComponentIndex, { content: editComponentContent });
+      // ✅ 先更新前端状态（包括名称和内容）
+      updateComponent(editingComponentIndex, { 
+        name: editComponentName,
+        content: editComponentContent,
+        role: editComponentRole
+      });
+      
+      // ✅ 然后保存到后端
+      if (selectedPreset) {
+        try {
+          // 构建预设数据
+          const presetData = {
+            name: selectedPreset,
+            temperature: parameters.temperature,
+            frequency_penalty: parameters.frequency_penalty,
+            presence_penalty: parameters.presence_penalty,
+            top_p: parameters.top_p,
+            top_k: parameters.top_k,
+            max_tokens: parameters.max_tokens,
+            request_timeout: parameters.request_timeout || 60,
+            
+            prompts: promptComponents.map((component, idx) => ({
+              identifier: component.identifier,
+              name: idx === editingComponentIndex ? editComponentName : component.name,
+              content: idx === editingComponentIndex ? editComponentContent : (component.content || ''),
+              system_prompt: component.role === 0,
+              role: idx === editingComponentIndex ? editComponentRole : component.role,
+              enabled: component.enabled !== false
+            })),
+            
+            prompt_order: [{
+              character_id: 'global',
+              order: promptComponents.map(component => ({
+                identifier: component.identifier,
+                enabled: component.enabled !== false
+              }))
+            }]
+          };
+
+          // 发送到后端更新
+          const response = await fetch(`/api/presets/${selectedPreset}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(presetData)
+          });
+
+          if (!response.ok) {
+            throw new Error('Failed to save preset');
+          }
+        } catch (error) {
+          console.error('保存预设失败:', error);
+          alert('保存预设失败: ' + error.message);
+        }
+      }
     }
     setEditingComponentIndex(-1);
+    setEditComponentName('');
     setEditComponentContent('');
     setShowComponentEditDialog(false);
   };
@@ -648,6 +731,7 @@ const PresetPanel = () => {
   // 取消组件编辑
   const handleCancelComponentEdit = () => {
     setEditingComponentIndex(-1);
+    setEditComponentName('');
     setEditComponentContent('');
     setShowComponentEditDialog(false);
   };
@@ -655,6 +739,7 @@ const PresetPanel = () => {
   // 关闭组件查看对话框
   const handleCloseComponentView = () => {
     setEditingComponentIndex(-1);
+    setEditComponentName('');
     setEditComponentContent('');
     setShowComponentEditDialog(false);
   };
@@ -787,6 +872,22 @@ const PresetPanel = () => {
                 </button>
                 <button
                   className="dropdown-item"
+                  disabled={!selectedPreset}
+                  title="重命名当前选中的预设"
+                  onClick={() => {
+                    if (selectedPreset) {
+                      const preset = presets.find(p => p.id === selectedPreset);
+                      setEditPresetId(selectedPreset);
+                      setEditPresetName(preset?.name || '');
+                      setShowEditDialog(true);
+                    }
+                    setShowActionsMenu(false);
+                  }}
+                >
+                  ✏️ 重命名
+                </button>
+                <button
+                  className="dropdown-item"
                   title="从 JSON 文件导入预设配置"
                   onClick={() => {
                     console.log('[Preset Import] 点击导入按钮');
@@ -888,8 +989,31 @@ const PresetPanel = () => {
             <button className="close-btn" onClick={handleCloseComponentView}>×</button>
           </div>
           <div className="dialog-content">
-            {/* ✅ 角色选择器 */}
-            {isEditing && (
+            {/* ✅ 检查是否是固有组件（marker=true） */}
+            {editingComponentIndex >= 0 && promptComponents[editingComponentIndex].marker && (
+              <div className="builtin-component-notice">
+                <p>⚠️ 这是 SillyTavern 的固有组件，不可编辑。</p>
+                <p>📌 <strong>数据来源：</strong>{promptComponents[editingComponentIndex].dataSource || '系统自动获取'}</p>
+                <p>💡 该组件会在发送消息时从对应的数据源自动提取最新内容。</p>
+              </div>
+            )}
+            
+            {/* ✅ 组件名称输入框 - 固有组件禁用 */}
+            {isEditing && !promptComponents[editingComponentIndex]?.marker && (
+              <div className="component-name-input">
+                <label className="name-label">组件名称：</label>
+                <input
+                  type="text"
+                  className="name-input"
+                  value={editComponentName}
+                  onChange={(e) => setEditComponentName(e.target.value)}
+                  placeholder="输入组件名称"
+                />
+              </div>
+            )}
+            
+            {/* ✅ 角色选择器 - 固有组件禁用 */}
+            {isEditing && !promptComponents[editingComponentIndex]?.marker && (
               <div className="component-role-selector">
                 <label className="role-label">角色：</label>
                 <select
@@ -904,11 +1028,12 @@ const PresetPanel = () => {
               </div>
             )}
             
+            {/* ✅ 内容文本域 - 固有组件只读 */}
             <textarea
               value={editComponentContent}
               onChange={(e) => setEditComponentContent(e.target.value)}
               className="component-textarea"
-              readOnly={!isEditing}
+              readOnly={!isEditing || promptComponents[editingComponentIndex]?.marker}
               rows={20}
             />
           </div>
@@ -916,7 +1041,7 @@ const PresetPanel = () => {
             <span className="token-count">
               {editComponentContent ? editComponentContent.length : 0}
             </span>
-            {isEditing && (
+            {isEditing && !promptComponents[editingComponentIndex]?.marker && (
               <div className="dialog-buttons">
                 <button onClick={handleSaveComponentEdit}>保存</button>
                 <button onClick={handleCancelComponentEdit}>取消</button>

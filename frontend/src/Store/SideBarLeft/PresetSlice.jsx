@@ -1,6 +1,110 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware'; // ✅ 添加持久化支持
 
+// ✅ 默认固有组件列表（marker=true）
+const DEFAULT_PROMPT_COMPONENTS = [
+  {
+    identifier: "worldInfoBefore",
+    name: "World Info (before)",
+    description: "世界书条目，插入在角色设定之前",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "激活的世界书条目（前置）"
+  },
+  {
+    identifier: "worldInfoAfter",
+    name: "World Info (after)",
+    description: "世界书条目，插入在角色设定之后",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "激活的世界书条目（后置）"
+  },
+  {
+    identifier: "charDescription",
+    name: "Char Description",
+    description: "角色描述，从角色卡提取",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "当前角色卡的 description 字段"
+  },
+  {
+    identifier: "charPersonality",
+    name: "Char Personality",
+    description: "角色性格，从角色卡提取",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "当前角色卡的 personality 字段"
+  },
+  {
+    identifier: "scenario",
+    name: "Scenario",
+    description: "场景设定，从角色卡提取",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "当前角色卡的 scenario 字段"
+  },
+  {
+    identifier: "personaDescription",
+    name: "Persona Description",
+    description: "用户角色描述，从用户设定提取",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "当前用户设定的 persona 字段"
+  },
+  {
+    identifier: "dialogueExamples",
+    name: "Dialogue Examples",
+    description: "对话示例，从角色卡提取",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "当前角色卡的 mesExample 字段"
+  },
+  {
+    identifier: "chatHistory",
+    name: "Chat History",
+    description: "聊天历史，从当前聊天记录提取",
+    system_prompt: true,
+    marker: true,
+    enabled: true,
+    role: 0,
+    dataSource: "当前聊天的消息历史"
+  },
+  {
+    identifier: "authorNotes",
+    name: "Author's Notes",
+    description: "作者注释，从角色卡或聊天元数据提取",
+    system_prompt: true,
+    marker: true,
+    enabled: false,
+    role: 0,
+    dataSource: "角色卡的 authorNote 或聊天的 authorNotes 字段"
+  },
+  {
+    identifier: "postHistoryInstructions",
+    name: "Post-History Instructions",
+    description: "历史记录后指令，从聊天元数据提取",
+    system_prompt: true,
+    marker: true,
+    enabled: false,
+    role: 0,
+    dataSource: "当前聊天的 postHistoryInstructions 字段"
+  }
+];
+
 const usePresetStore = create(
   persist(
     (set, get) => ({
@@ -209,6 +313,25 @@ const usePresetStore = create(
         }
       }
 
+      // ✅ 检查并补全缺失的固有组件（marker=true）
+      const BUILTIN_MARKERS = [
+        'worldInfoBefore', 'worldInfoAfter', 'charDescription', 'charPersonality',
+        'scenario', 'personaDescription', 'dialogueExamples', 'chatHistory',
+        'authorNotes', 'postHistoryInstructions'
+      ];
+      
+      const existingIdentifiers = new Set(components.map(c => c.identifier));
+      
+      for (const markerId of BUILTIN_MARKERS) {
+        if (!existingIdentifiers.has(markerId)) {
+          // 查找默认定义
+          const defaultComponent = DEFAULT_PROMPT_COMPONENTS.find(c => c.identifier === markerId);
+          if (defaultComponent) {
+            components.push({ ...defaultComponent });
+          }
+        }
+      }
+
       // 更新状态，确保参数容器展开
       set({
         selectedPreset: presetId,
@@ -235,6 +358,27 @@ const usePresetStore = create(
   saveCurrentAsPreset: async ({ name }) => {
     const state = get();
     try {
+      // ✅ 检查并补全缺失的固有组件（marker=true）
+      const BUILTIN_MARKERS = [
+        'worldInfoBefore', 'worldInfoAfter', 'charDescription', 'charPersonality',
+        'scenario', 'personaDescription', 'dialogueExamples', 'chatHistory',
+        'authorNotes', 'postHistoryInstructions'
+      ];
+      
+      let componentsToSave = [...state.promptComponents];
+      const existingIdentifiers = new Set(componentsToSave.map(c => c.identifier));
+      
+      for (const markerId of BUILTIN_MARKERS) {
+        if (!existingIdentifiers.has(markerId)) {
+          // 查找默认定义
+          const defaultComponent = DEFAULT_PROMPT_COMPONENTS.find(c => c.identifier === markerId);
+          if (defaultComponent) {
+            componentsToSave.push({ ...defaultComponent });
+            console.log('[保存预设] ✅ 补全缺失的固有组件:', markerId);
+          }
+        }
+      }
+      
       // 构建 SillyTavern 标准格式的预设数据
       const presetData = {
         // 基本参数 - 使用 SillyTavern 标准字段名
@@ -248,7 +392,7 @@ const usePresetStore = create(
         request_timeout: state.parameters.request_timeout || 60,
         
         // SillyTavern 标准的 prompts 数组
-        prompts: state.promptComponents.map((component) => ({
+        prompts: componentsToSave.map((component) => ({
           identifier: component.identifier,
           name: component.name,
           content: component.content || '',
@@ -260,7 +404,7 @@ const usePresetStore = create(
         // prompt_order - SillyTavern 用于管理顺序和启用状态
         prompt_order: [{
           character_id: 'global',
-          order: state.promptComponents.map(component => ({
+          order: componentsToSave.map(component => ({
             identifier: component.identifier,
             enabled: component.enabled !== false
           }))
@@ -282,7 +426,7 @@ const usePresetStore = create(
 
       const result = await response.json();
 
-      // 添加到本地预设列表
+      // ✅ 添加到本地预设列表（新预设排在最前面）
       const newPreset = {
         id: name, // 使用名称作为 ID
         name,
@@ -292,7 +436,7 @@ const usePresetStore = create(
       };
 
       set((state) => ({
-        presets: [...state.presets, newPreset],
+        presets: [newPreset, ...state.presets], // ✅ 新预设插入到最前面
         selectedPreset: name
       }));
 
@@ -339,37 +483,97 @@ const usePresetStore = create(
     isParametersExpanded: !state.isParametersExpanded
   })),
 
-  // 设置预设组件列表
-  setPromptComponents: (components) => set({ promptComponents: components }),
+  // 设置预设组件列表 - ✅ 自动保存
+  setPromptComponents: async (components) => {
+    set({ promptComponents: components });
+    
+    // ✅ 自动保存到后端
+    const state = get();
+    if (state.selectedPreset) {
+      try {
+        await state._autoSavePreset();
+      } catch (error) {
+        console.error('[PresetStore] 自动保存失败:', error);
+      }
+    }
+  },
 
-  // 更新组件
-  updateComponent: (index, updatedComponent) => set((state) => {
-    const newComponents = [...state.promptComponents];
-    newComponents[index] = { ...newComponents[index], ...updatedComponent };
-    return { promptComponents: newComponents };
-  }),
+  // 更新组件 - ✅ 自动保存
+  updateComponent: async (index, updatedComponent) => {
+    set((state) => {
+      const newComponents = [...state.promptComponents];
+      newComponents[index] = { ...newComponents[index], ...updatedComponent };
+      return { promptComponents: newComponents };
+    });
+    
+    // ✅ 自动保存到后端
+    const state = get();
+    if (state.selectedPreset) {
+      try {
+        await state._autoSavePreset();
+      } catch (error) {
+        console.error('[PresetStore] 自动保存失败:', error);
+      }
+    }
+  },
 
-  // 切换组件启用状态
-  toggleComponentEnabled: (index) => set((state) => {
-    const newComponents = [...state.promptComponents];
-    newComponents[index] = {
-      ...newComponents[index],
-      enabled: !newComponents[index].enabled
-    };
-    return { promptComponents: newComponents };
-  }),
+  // 切换组件启用状态 - ✅ 自动保存
+  toggleComponentEnabled: async (index) => {
+    set((state) => {
+      const newComponents = [...state.promptComponents];
+      newComponents[index] = {
+        ...newComponents[index],
+        enabled: !newComponents[index].enabled
+      };
+      return { promptComponents: newComponents };
+    });
+    
+    // ✅ 自动保存到后端
+    const state = get();
+    if (state.selectedPreset) {
+      try {
+        await state._autoSavePreset();
+      } catch (error) {
+        console.error('[PresetStore] 自动保存失败:', error);
+      }
+    }
+  },
 
-  // 添加新组件
-  addComponent: (component) => set((state) => ({
-    promptComponents: [...state.promptComponents, component]
-  })),
+  // 添加新组件 - ✅ 自动保存
+  addComponent: async (component) => {
+    set((state) => ({
+      promptComponents: [...state.promptComponents, component]
+    }));
+    
+    // ✅ 自动保存到后端
+    const state = get();
+    if (state.selectedPreset) {
+      try {
+        await state._autoSavePreset();
+      } catch (error) {
+        console.error('[PresetStore] 自动保存失败:', error);
+      }
+    }
+  },
 
-  // 删除组件
-  removeComponent: (index) => set((state) => {
-    const newComponents = [...state.promptComponents];
-    newComponents.splice(index, 1);
-    return { promptComponents: newComponents };
-  }),
+  // 删除组件 - ✅ 自动保存
+  removeComponent: async (index) => {
+    set((state) => {
+      const newComponents = [...state.promptComponents];
+      newComponents.splice(index, 1);
+      return { promptComponents: newComponents };
+    });
+    
+    // ✅ 自动保存到后端
+    const state = get();
+    if (state.selectedPreset) {
+      try {
+        await state._autoSavePreset();
+      } catch (error) {
+        console.error('[PresetStore] 自动保存失败:', error);
+      }
+    }
+  },
 
   // 移动组件位置
   moveComponent: (fromIndex, toIndex) => set((state) => {
@@ -478,7 +682,6 @@ const usePresetStore = create(
       };
     }
   }
-) // ✅ 闭合 persist(
-);
+));
 
 export default usePresetStore;

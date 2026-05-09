@@ -227,6 +227,48 @@ class PresetService:
         return True
     
     @staticmethod
+    def rename_preset(old_name: str, new_name: str) -> Dict[str, Any]:
+        """
+        重命名预设（同时修改文件名和内部 name 字段）
+        
+        Args:
+            old_name: 原预设名称
+            new_name: 新预设名称
+            
+        Returns:
+            更新后的预设数据
+        """
+        # 检查原预设是否存在
+        old_path = PresetService._get_preset_path(old_name)
+        if not old_path.exists():
+            raise FileNotFoundError(f"Preset '{old_name}' not found")
+        
+        # 检查新名称是否已存在
+        new_path = PresetService._get_preset_path(new_name)
+        if new_path.exists() and old_name != new_name:
+            raise ValueError(f"Preset '{new_name}' already exists")
+        
+        # 加载原预设数据
+        data = PresetService._load_preset(old_name)
+        if not data:
+            raise FileNotFoundError(f"Preset '{old_name}' not found")
+        
+        # 更新内部的 name 字段
+        data["name"] = new_name
+        
+        # 更新时间戳
+        data["updatedAt"] = int(datetime.now().timestamp())
+        
+        # 保存到新文件
+        PresetService._save_preset(new_name, data)
+        
+        # 删除旧文件（如果名称不同）
+        if old_name != new_name:
+            old_path.unlink()
+        
+        return data
+    
+    @staticmethod
     def reorder_components(name: str, component_order: List[str]) -> Dict[str, Any]:
         """
         重新排序预设组件 - 支持 SillyTavern 标准格式

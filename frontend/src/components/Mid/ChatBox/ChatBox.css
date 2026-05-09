@@ -42,7 +42,7 @@
   padding: var(--spacing-md) var(--spacing-lg);
   border-radius: 0; /* 去掉圆角 */
   line-height: 1.8;
-  position: relative;
+  position: relative; /* ✅ 为绝对定位的 swipe 按钮提供定位上下文 */
   transition: background-color 0.2s ease;
   font-size: 1rem;
   margin: 0;
@@ -234,18 +234,23 @@
   box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
 }
 
-.swipe-controls {
+/* ==================== Swipe Controls - 绝对定位到两侧 ==================== */
+
+.swipe-controls-absolute {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: var(--spacing-sm);
-  margin-top: var(--spacing-md);
-  justify-content: space-between; /* ✅ 左右分布 */
-  padding: 0 var(--spacing-xs); /* ✅ 减少内边距 */
-  width: 100%; /* ✅ 占满宽度 */
-  position: relative;
+  padding: 0 var(--spacing-sm); /* ✅ 在 padding 区域内 */
+  pointer-events: none; /* ✅ 让点击事件穿透到消息内容 */
+  z-index: 10;
 }
 
-.swipe-button {
+.swipe-button-side {
   background: rgba(255, 255, 255, 0.15); /* ✅ 半透明背景 */
   backdrop-filter: blur(8px); /* ✅ 毛玻璃效果 */
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -259,43 +264,57 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.7; /* ✅ 默认半透明 */
+  opacity: 0; /* ✅ 默认隐藏 */
+  pointer-events: auto; /* ✅ 按钮本身可以接收点击 */
 }
 
 /* 深色主题下的 swipe 按钮 */
-[data-color-theme='dark'] .swipe-button {
+[data-color-theme='dark'] .swipe-button-side {
   background: rgba(0, 0, 0, 0.3);
   border-color: rgba(255, 255, 255, 0.1);
 }
 
-.swipe-button:hover:not(:disabled) {
+/* ✅ hover 消息时显示按钮 */
+.message:hover .swipe-button-side {
+  opacity: 0.7;
+}
+
+.swipe-button-side:hover:not(:disabled) {
   background-color: rgba(102, 126, 234, 0.2); /* ✅ hover 时更明显 */
   border-color: var(--color-accent);
   color: var(--color-accent);
   transform: translateY(-1px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  opacity: 1; /* ✅ hover 时完全不透明 */
+  opacity: 1 !important; /* ✅ hover 时完全不透明 */
 }
 
-.swipe-button:active:not(:disabled) {
+.swipe-button-side:active:not(:disabled) {
   transform: translateY(0);
 }
 
-.swipe-button:disabled {
-  opacity: 0.3;
+.swipe-button-side:disabled {
+  opacity: 0.2 !important;
   cursor: not-allowed;
   background-color: rgba(0, 0, 0, 0.05);
 }
 
-.swipe-counter {
-  font-size: 0.85rem;
+.swipe-counter-side {
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
   font-weight: 600;
-  min-width: 50px;
+  min-width: 40px;
   text-align: center;
-  padding: 2px 8px;
+  padding: 2px 6px;
   background-color: rgba(0, 0, 0, 0.05);
   border-radius: var(--radius-sm);
+  opacity: 0; /* ✅ 默认隐藏 */
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+/* ✅ hover 消息时显示页码 */
+.message:hover .swipe-counter-side {
+  opacity: 0.6;
 }
 
 /* ==================== Input Area - Fixed at Bottom ==================== */

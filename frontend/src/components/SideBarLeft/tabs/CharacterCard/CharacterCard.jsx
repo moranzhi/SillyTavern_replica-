@@ -718,7 +718,7 @@ const CharacterCard = () => {
               >
                 <option key="none" value="">不绑定</option>
                 {worldBooks.map(book => (
-                  <option key={book.id} value={book.id}>
+                  <option key={`worldbook-${book.id}`} value={book.id}>
                     {book.name}
                   </option>
                 ))}
@@ -733,9 +733,9 @@ const CharacterCard = () => {
                 value={editForm.historyMode || 'full'}
                 onChange={(e) => handleFormChange('historyMode', e.target.value)}
               >
-                <option value="full">全量模式（保留所有消息）</option>
-                <option value="summary">总结模式（定期总结历史）</option>
-                <option value="rag" disabled={editForm.historyMode === 'rag'}>
+                <option key="full" value="full">全量模式（保留所有消息）</option>
+                <option key="summary" value="summary">总结模式（定期总结历史）</option>
+                <option key="rag" value="rag" disabled={editForm.historyMode === 'rag'}>
                   RAG模式（需要API配置，选择后不可取消）
                 </option>
               </select>
