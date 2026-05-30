@@ -4,6 +4,7 @@ import useAppLayoutStore from '../../Store/AppLayoutSlice'; // ✅ 新增
 import useUserStore from '../../Store/UserSlice'; // ✅ 新增 - 用户角色
 import useWorldBookStore from '../../Store/SideBarLeft/WorldBookSlice';
 import useApiConfigStore from '../../Store/SideBarLeft/ApiConfigSlice';
+import PageModeToggle from './items/PageModeToggle';
 import ThemeToggle from './items/ThemeToggle';
 import RegexPanel from '../SideBarLeft/tabs/Regex/RegexPanel'; // ✅ 新增：导入正则管理组件
 import './TopBar.css';
@@ -17,7 +18,7 @@ const Toolbar = () => {
     sidebarMode,
     colorTheme,
     setSidebarMode,
-    setColorTheme
+    setColorTheme,
   } = useAppLayoutStore();
   
   // ✅ 从 UserStore 获取用户角色和方法
@@ -207,6 +208,9 @@ const Toolbar = () => {
               ⊞
             </button>
             
+            {/* 页面模式 */}
+            <PageModeToggle />
+
             {/* 主题切换 */}
             <ThemeToggle />
           </div>

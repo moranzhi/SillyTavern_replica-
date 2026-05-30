@@ -27,6 +27,10 @@
   margin-top: 0; /* Ensure panels start from top */
 }
 
+.main-container.placeholder-container {
+  flex-direction: column;
+}
+
 /* Smooth transitions for theme changes - only apply to specific properties */
 .app {
   transition: background-color var(--transition-normal), 

@@ -4,6 +4,7 @@ import TopBar from './components/TopBar';
 import { ChatBox } from './components/Mid';
 import SideBarLeft from './components/SideBarLeft';
 import SideBarRight from './components/SideBarRight';
+import PlaceholderPage from './components/PlaceholderPage';
 import useAppLayoutStore from './Store/AppLayoutSlice'; // ✅ 新增
 import useApiConfigStore from './Store/SideBarLeft/ApiConfigSlice'; // ✅ 引入 API 配置 Store
 import usePresetStore from './Store/SideBarLeft/PresetSlice'; // ✅ 引入预设 Store
@@ -18,6 +19,7 @@ function App() {
     sidebarMode,
     isSidebarHovered,
     colorTheme,
+    activePage,
     setLayoutMode,
     setSidebarMode,
     setSidebarHovered,
@@ -193,28 +195,34 @@ function App() {
       <TopBar />
 
       {/* 主内容容器 */}
-      <div className="main-container">
-        {/* 左侧栏 - 智能模式下悬停展开 */}
-        <div 
-          className={`sidebar-left-wrapper sidebar-mode-${sidebarMode} ${sidebarMode === 'smart' && isSidebarHovered ? 'sidebar-expanded' : ''}`}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-        >
-          <SideBarLeft />
-        </div>
+      {activePage === 'chat' ? (
+        <div className="main-container">
+          {/* 左侧栏 - 智能模式下悬停展开 */}
+          <div 
+            className={`sidebar-left-wrapper sidebar-mode-${sidebarMode} ${sidebarMode === 'smart' && isSidebarHovered ? 'sidebar-expanded' : ''}`}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+          >
+            <SideBarLeft />
+          </div>
 
-        {/* 中间栏：聊天框 */}
-        <div className="chat-area-wrapper">
-          <div className="chat-area">
-            <ChatBox />
+          {/* 中间栏：聊天框 */}
+          <div className="chat-area-wrapper">
+            <div className="chat-area">
+              <ChatBox />
+            </div>
+          </div>
+
+          {/* 右侧栏 */}
+          <div className="sidebar-right-wrapper">
+            <SideBarRight />
           </div>
         </div>
-
-        {/* 右侧栏 */}
-        <div className="sidebar-right-wrapper">
-          <SideBarRight />
+      ) : (
+        <div className="main-container placeholder-container">
+          <PlaceholderPage page={activePage} />
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -215,6 +215,10 @@ class ChatHeader(BaseModel):
     messageCount: int = Field(0, description="消息数量")
     ragLibraryId: Optional[str] = Field(None, description="关联的 RAG 历史消息库 ID")
 
+    # Agent workflow engine (optional, backward compatible)
+    workflowTemplateId: Optional[str] = Field(None, description="工作流模板 ID")
+    engineRunId: Optional[str] = Field(None, description="最近一次引擎运行 ID")
+
 
 class ChatMessage(BaseModel):
     """

@@ -22,6 +22,9 @@ const useAppLayoutStore = create(
       // 颜色主题：'light' | 'dark'
       colorTheme: 'dark',
 
+      // 当前页面：'chat' | 'studio' | 'novel' | 'room'
+      activePage: 'chat',
+
       // ==================== Actions ====================
 
       /**
@@ -46,6 +49,14 @@ const useAppLayoutStore = create(
        */
       setSidebarHovered: (hovered) => {
         set({ isSidebarHovered: hovered });
+      },
+
+      /**
+       * 设置当前页面
+       * @param {string} page - 'chat' | 'studio' | 'novel' | 'room'
+       */
+      setActivePage: (page) => {
+        set({ activePage: page });
       },
 
       /**
@@ -78,7 +89,8 @@ const useAppLayoutStore = create(
           layoutMode: 'chat',
           sidebarMode: 'both',
           isSidebarHovered: false,
-          colorTheme: 'dark'
+          colorTheme: 'dark',
+          activePage: 'chat',
         });
       }
     }),
@@ -87,7 +99,8 @@ const useAppLayoutStore = create(
       partialize: (state) => ({ 
         layoutMode: state.layoutMode,
         sidebarMode: state.sidebarMode,
-        colorTheme: state.colorTheme
+        colorTheme: state.colorTheme,
+        activePage: state.activePage,
       })
     }
   )
