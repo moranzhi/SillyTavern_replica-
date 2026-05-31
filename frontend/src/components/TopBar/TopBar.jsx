@@ -5,6 +5,7 @@ import useUserStore from '../../Store/UserSlice'; // ✅ 新增 - 用户角色
 import useWorldBookStore from '../../Store/SideBarLeft/WorldBookSlice';
 import useApiConfigStore from '../../Store/SideBarLeft/ApiConfigSlice';
 import PageModeToggle from './items/PageModeToggle';
+import StudioRunControls from './items/StudioRunControls';
 import ThemeToggle from './items/ThemeToggle';
 import RegexPanel from '../SideBarLeft/tabs/Regex/RegexPanel'; // ✅ 新增：导入正则管理组件
 import './TopBar.css';
@@ -17,9 +18,12 @@ const Toolbar = () => {
   const {
     sidebarMode,
     colorTheme,
+    activePage,
     setSidebarMode,
     setColorTheme,
   } = useAppLayoutStore();
+
+  const isStudioRunPage = activePage === 'studio_run';
   
   // ✅ 从 UserStore 获取用户角色和方法
   const { currentUserRole, userRoles, updateRoleName, updateRoleDescription, selectUserRole, addUserRole } = useUserStore();
@@ -149,6 +153,8 @@ const Toolbar = () => {
         <div className="top-bar-content">
           {/* 左侧：状态徽章区域 */}
           <div className="status-section">
+            {isStudioRunPage ? <StudioRunControls /> : null}
+
             {/* 当前玩家角色 */}
             <div 
               className="status-badge" 

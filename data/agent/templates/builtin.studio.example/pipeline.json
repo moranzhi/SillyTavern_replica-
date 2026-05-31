@@ -29,7 +29,6 @@
       "id": "aesthetic",
       "skillId": "studio.worldbook_entry",
       "displayName": "整体美学",
-      "niche": "aesthetic_tone",
       "enabled": true,
       "loopUntilSatisfied": true,
       "config": {
@@ -64,7 +63,6 @@
       "id": "persona",
       "skillId": "studio.worldbook_entry",
       "displayName": "具体人设",
-      "niche": "persona_detail",
       "enabled": true,
       "loopUntilSatisfied": true,
       "config": {

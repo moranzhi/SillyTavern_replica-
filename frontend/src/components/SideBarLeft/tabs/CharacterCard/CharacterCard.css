@@ -132,6 +132,8 @@
 
 /* 角色卡片列表 - 网格布局 */
 .character-list {
+  position: relative;
+  z-index: var(--z-base-content);
   flex: 1;
   overflow-y: auto;
   display: grid;
@@ -318,14 +320,16 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  position: relative; /* 为悬浮工具栏提供定位上下文 */
+  position: relative;
+  z-index: var(--z-base-content);
+  isolation: isolate;
 }
 
 /* 悬浮工具栏 */
 .floating-toolbar {
   position: sticky;
   top: 0;
-  z-index: var(--z-top-bar); /* ✅ 组件层 - TopBar 同级 */
+  z-index: 2;
   margin-bottom: 8px;
 }
 

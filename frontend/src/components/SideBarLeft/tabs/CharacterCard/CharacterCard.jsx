@@ -237,12 +237,21 @@ const CharacterCard = () => {
 
     try {
       await deleteCharacter(name);
-      
-      // ✅ 删除成功后自动切换到角色分页
+
+      cancelEditing();
+      selectCharacter(null);
+
+      const chatBox = useChatBoxStore.getState();
+      if (chatBox.currentRole === name) {
+        chatBox.setCurrentRole(null);
+        chatBox.setCurrentChat(null);
+        chatBox.setCharacterName('');
+      }
+
       const { setActiveTab } = useSideBarLeftStore.getState();
       setActiveTab('character');
-      
-      console.log('[CharacterCard] 角色已删除，已切换到角色分页');
+
+      console.log('[CharacterCard] 角色已删除，已返回角色选择列表');
     } catch (err) {
       console.error('删除失败:', err);
     }

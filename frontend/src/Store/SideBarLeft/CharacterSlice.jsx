@@ -88,17 +88,22 @@ const useCharacterStore = create(
         }
       },
 
-      // 选择角色
+      // 选择角色（传 null 清除选中）
       selectCharacter: (character) => {
-        // 使用函数式更新避免不必要的重渲染
         set((state) => {
-          // 如果选中的是同一个角色，不更新状态
+          if (!character) {
+            return state.selectedCharacter === null
+              ? state
+              : { selectedCharacter: null };
+          }
           if (state.selectedCharacter?.id === character.id) {
             return state;
           }
           return { selectedCharacter: character };
         });
       },
+
+      clearSelectedCharacter: () => set({ selectedCharacter: null }),
 
       // 创建角色
       createCharacter: async (characterData) => {
@@ -150,7 +155,19 @@ const useCharacterStore = create(
           });
           
           if (!response.ok) throw new Error('Failed to delete character');
-          
+
+          set((state) => {
+            const next = {};
+            if (state.selectedCharacter?.name === name) {
+              next.selectedCharacter = null;
+            }
+            if (state.characterChats[name]) {
+              const { [name]: _removed, ...restChats } = state.characterChats;
+              next.characterChats = restChats;
+            }
+            return Object.keys(next).length ? next : state;
+          });
+
           // 刷新列表
           await get().fetchCharacters();
         } catch (error) {

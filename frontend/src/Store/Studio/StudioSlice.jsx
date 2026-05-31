@@ -41,7 +41,6 @@ const useStudioStore = create((set, get) => ({
   meta: null,
   pipeline: null,
   skillTemplates: [],
-  niches: [],
   selectedNodeId: null,
   loading: false,
   saving: false,
@@ -56,7 +55,10 @@ const useStudioStore = create((set, get) => ({
   runLoading: false,
   runCreating: false,
   runAdvancing: false,
+  runMessaging: false,
+  runStreamingThinking: null,
   runError: null,
+  runSessionEntered: false,
 
   setSelectedNodeId: (id) => set({ selectedNodeId: id }),
   clearSaveMessage: () => set({ saveMessage: null, error: null }),
@@ -112,26 +114,11 @@ const useStudioStore = create((set, get) => ({
       displayParams: tpl?.displayParams ? [...tpl.displayParams] : [],
       inputs: [],
     };
+    if (tpl?.configDefaults) {
+      base.config = JSON.parse(JSON.stringify(tpl.configDefaults));
+    }
     if (skillId === 'studio.worldbook_entry') {
       base.loopUntilSatisfied = false;
-      base.config = {
-        stepGoal: '',
-        thinkingPrompt: `====== 思考流程 ======
-Step1: 简短确认任务性质（新设计/修改）
-Step2: 阅读绑定角色/世界书与上文引用
-Step3: 按步骤目标起草世界书条目
-Step4: 对照评价维度自检并优化表述
-
-（核心目的、评价标准与优化建议由系统在运行时自动注入，无需在此填写）`,
-        insertion: {
-          position: 1,
-          activationType: 'permanent',
-          key: '',
-          keysecondary: '',
-          comment: '',
-        },
-        scoring: { enabled: true, dimensions: [] },
-      };
     }
     const nodes = [...pipeline.nodes, base];
     set({
@@ -198,16 +185,10 @@ Step4: 对照评价维度自检并优化表述
 
   fetchSkillTemplates: async () => {
     try {
-      const [tplRes, nicheRes] = await Promise.all([
-        fetch('/api/studio/skill-templates'),
-        fetch('/api/studio/niches'),
-      ]);
-      if (!tplRes.ok) throw new Error(await tplRes.text());
-      const tplData = await tplRes.json();
-      const niches = nicheRes.ok
-        ? (await nicheRes.json()).niches || []
-        : [];
-      set({ skillTemplates: tplData.templates || [], niches });
+      const res = await fetch('/api/studio/skill-templates');
+      if (!res.ok) throw new Error(await res.text());
+      const tplData = await res.json();
+      set({ skillTemplates: tplData.templates || [] });
     } catch (e) {
       set({ error: e.message || '加载技能模板失败' });
     }
@@ -388,8 +369,11 @@ Step4: 对照评价维度自检并优化表述
       currentRunId: null,
       currentRun: null,
       runs: [],
+      runSessionEntered: false,
     });
   },
+
+  setRunSessionEntered: (entered) => set({ runSessionEntered: !!entered }),
 
   fetchRuns: async (projectId) => {
     if (!projectId) return [];
@@ -424,6 +408,7 @@ Step4: 对照评价维度自检并优化表述
         currentRunId: runId,
         currentRun: run,
         runLoading: false,
+        runSessionEntered: false,
       });
       return run;
     } catch (e) {
@@ -450,6 +435,7 @@ Step4: 对照评价维度自检并优化表述
         currentRunId: run.id,
         currentRun: run,
         runCreating: false,
+        runSessionEntered: false,
       });
       return run;
     } catch (e) {
@@ -501,6 +487,120 @@ Step4: 对照评价维度自检并优化表述
       set({
         runAdvancing: false,
         runError: e.message || '推进运行失败',
+      });
+      return null;
+    }
+  },
+
+  sendRunMessage: async (content, { stream = false } = {}) => {
+    const { runProjectId, currentRunId } = get();
+    if (!runProjectId || !currentRunId) return null;
+    set({ runMessaging: true, runStreamingThinking: null, runError: null });
+    try {
+      let profileId = null;
+      let apiConfig = {};
+      try {
+        const { default: useApiConfigStore } = await import(
+          '../SideBarLeft/ApiConfigSlice'
+        );
+        const apiState = useApiConfigStore.getState();
+        profileId = apiState.currentProfile?.id || null;
+        const mainLLM = apiState.currentProfile?.apis?.mainLLM;
+        if (mainLLM) {
+          apiConfig = {
+            api_url: mainLLM.apiUrl || '',
+            model: mainLLM.model || '',
+          };
+        }
+      } catch {
+        /* optional store */
+      }
+
+      const res = await fetch(
+        `/api/studio/projects/${encodeURIComponent(runProjectId)}/runs/${encodeURIComponent(currentRunId)}/message`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content,
+            stream,
+            profileId,
+            apiConfig,
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        let detail = await res.text();
+        try {
+          const parsed = JSON.parse(detail);
+          detail = parsed.detail || detail;
+        } catch {
+          /* keep raw text */
+        }
+        throw new Error(detail || '发送消息失败');
+      }
+
+      if (stream && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let finalRun = null;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const event = JSON.parse(line);
+            if (event.type === 'thinking_delta') {
+              set({ runStreamingThinking: event.content || '' });
+            } else if (event.type === 'complete') {
+              finalRun = event.run;
+            } else if (event.type === 'error') {
+              throw new Error(event.detail || '流式消息处理失败');
+            }
+          }
+        }
+
+        if (buffer.trim()) {
+          const event = JSON.parse(buffer);
+          if (event.type === 'complete') {
+            finalRun = event.run;
+          } else if (event.type === 'error') {
+            throw new Error(event.detail || '流式消息处理失败');
+          } else if (event.type === 'thinking_delta') {
+            set({ runStreamingThinking: event.content || '' });
+          }
+        }
+
+        if (!finalRun) {
+          throw new Error('流式响应未完成');
+        }
+
+        set({
+          currentRun: finalRun,
+          runMessaging: false,
+          runStreamingThinking: null,
+        });
+        return finalRun;
+      }
+
+      const run = await res.json();
+      set({
+        currentRun: run,
+        runMessaging: false,
+        runStreamingThinking: null,
+      });
+      return run;
+    } catch (e) {
+      set({
+        runMessaging: false,
+        runStreamingThinking: null,
+        runError: e.message || '发送消息失败',
       });
       return null;
     }

@@ -50,7 +50,6 @@ function StudioEditPage() {
     meta,
     pipeline,
     skillTemplates,
-    niches,
     selectedNodeId,
     loading,
     saving,
@@ -499,36 +498,6 @@ function StudioEditPage() {
                     value={selectedTpl?.displayName || selectedNode.skillId}
                   />
                 </label>
-                {isWorldbook && niches.length > 0 && (
-                  <label className="studio-edit-meta-strip__field">
-                    <span className="studio-edit-field-label">
-                      <FieldLabel tip="选择预设领域可自动填充步骤目标建议">
-                        预设领域
-                      </FieldLabel>
-                    </span>
-                    <select
-                      className="studio-edit-select"
-                      value={selectedNode.niche ?? ''}
-                      onChange={(e) => {
-                        const nicheId = e.target.value || null;
-                        const niche = niches.find((n) => n.id === nicheId);
-                        updateNode(selectedNode.id, { niche: nicheId });
-                        if (niche?.suggestedStepGoal && !selectedNode.config?.stepGoal) {
-                          updateNodeConfig(selectedNode.id, {
-                            stepGoal: niche.suggestedStepGoal,
-                          });
-                        }
-                      }}
-                    >
-                      <option value="">无</option>
-                      {niches.map((n) => (
-                        <option key={n.id} value={n.id}>
-                          {n.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
                 {selectedTpl?.artifacts?.length > 0 && (
                   <span className="studio-edit-meta-strip__hint">
                     产物：

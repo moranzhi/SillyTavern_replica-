@@ -52,7 +52,22 @@
       "supportsLoopUntilSatisfied": true,
       "supportsInputs": true,
       "supportsInsertion": true,
-      "supportsScoring": true
+      "supportsScoring": true,
+      "configDefaults": {
+        "stepGoal": "",
+        "thinkingPrompt": "====== 思考流程 ======\nStep1: 简短确认任务性质（新设计/修改）\nStep2: 阅读绑定角色/世界书与上文引用\nStep3: 按步骤目标起草世界书条目\nStep4: 对照评价维度自检并优化表述\n\n（核心目的、评价标准与优化建议由系统在运行时自动注入，无需在此填写）",
+        "insertion": {
+          "position": 1,
+          "activationType": "permanent",
+          "key": "",
+          "keysecondary": "",
+          "comment": ""
+        },
+        "scoring": {
+          "enabled": true,
+          "dimensions": []
+        }
+      }
     }
   ]
 }

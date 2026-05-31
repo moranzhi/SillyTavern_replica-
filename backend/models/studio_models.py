@@ -159,8 +159,18 @@ class ToolQuestionOption(BaseModel):
     options: List[str] = Field(default_factory=list)
 
 
+class StepMessage(BaseModel):
+    """Short step-scoped dialogue (not full chat history)."""
+    id: str
+    role: str  # user | assistant
+    content: str
+    createdAt: Optional[str] = None
+
+
 class LastToolResponse(BaseModel):
     """LLM tool-call payload surfaced to the run UI (R2+)."""
+    thinking: Optional[str] = None
+    evaluation: Optional[str] = None
     questions: List[ToolQuestionOption] = Field(default_factory=list)
     generatedAt: Optional[str] = None
 
@@ -181,6 +191,7 @@ class StudioNodeRunState(BaseModel):
     loopUntilSatisfied: bool = False
     lastDraft: Optional[Dict[str, Any]] = None
     lastToolResponse: Optional[LastToolResponse] = None
+    stepMessages: List[StepMessage] = Field(default_factory=list)
 
 
 class StudioRun(BaseModel):
@@ -200,6 +211,13 @@ class StudioRun(BaseModel):
 
 class AdvanceRunRequest(BaseModel):
     displayParams: Dict[str, str] = Field(default_factory=dict)
+
+
+class RunMessageRequest(BaseModel):
+    content: str = Field(..., min_length=1, max_length=32000)
+    stream: bool = False
+    profileId: Optional[str] = None
+    apiConfig: Optional[Dict[str, str]] = None
 
 
 class RenameRunRequest(BaseModel):
