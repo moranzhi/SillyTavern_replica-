@@ -1,0 +1,10 @@
+# 开发环境 override（可选）
+# 用法: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# 与主 compose 策略一致：源码 volume 挂载 + HMR/reload，启动时不跑 npm install。
+# 依赖变更: scripts/docker-rebuild.ps1 -Service frontend
+#           或 docker compose exec frontend npm install && docker compose restart frontend
+
+services:
+  frontend:
+    command: npm run dev -- --host 0.0.0.0

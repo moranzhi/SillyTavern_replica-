@@ -122,20 +122,35 @@ npm run dev
 
 前端将在 `http://localhost:5173` 启动，自动代理 API 请求到后端。
 
-### Docker 部署
+### Docker 开发（Windows / Docker Desktop）
 
-```bash
-# 一键启动
-docker-compose up -d
+日常改代码**不需要重启 Docker Desktop**——后端 uvicorn `--reload`、前端 Vite HMR 会自动生效。
+
+```powershell
+# 启动（项目根目录）
+.\scripts\docker-up.ps1
+
+# 仅重启容器（HMR/reload 异常时）
+.\scripts\docker-restart.ps1 -Service frontend   # 或 backend / all
+
+# 依赖或 Dockerfile 变更后重建
+.\scripts\docker-rebuild.ps1 -Service backend
 
 # 查看日志
-docker-compose logs -f
-
-# 停止服务
-docker-compose down
+.\scripts\docker-logs.ps1
 ```
 
-访问 `http://localhost:80` 即可使用。
+| 服务 | 地址 |
+|------|------|
+| 后端 API | http://localhost:23337 |
+| 前端 | http://localhost:23338 |
+
+详细说明（何时 rebuild、何时才需要重启 Docker Desktop、本地开发替代方案）见 **[docs/DOCKER_DEV.md](./docs/DOCKER_DEV.md)**。
+
+```powershell
+# 停止服务
+docker compose down
+```
 
 ---
 

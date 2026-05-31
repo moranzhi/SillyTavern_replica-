@@ -64,6 +64,11 @@ class Settings:
 	# Agent 工作流模板与运行记录
 	AGENT_TEMPLATES_PATH = DATA_PATH / "agent" / "templates"
 	AGENT_RUNS_PATH = DATA_PATH / "agent" / "runs"
+	AGENT_STUDIO_PROJECTS_PATH = DATA_PATH / "agent" / "studio_projects"
+	AGENT_STUDIO_RUNS_PATH = DATA_PATH / "agent" / "studio_runs"
+	AGENT_SKILL_TEMPLATES_FILE = DATA_PATH / "agent" / "skill_templates.json"
+	AGENT_NICHES_FILE = DATA_PATH / "agent" / "niches.json"
+	AGENT_WORKFLOW_VARIABLES_FILE = DATA_PATH / "agent" / "workflow_variables.json"
 
 	def ensure_directories(self):
 		"""确保所有配置的目录存在，如果不存在则创建"""
@@ -78,6 +83,8 @@ class Settings:
 			self.IMAGES_PATH,
 			self.AGENT_TEMPLATES_PATH,
 			self.AGENT_RUNS_PATH,
+			self.AGENT_STUDIO_PROJECTS_PATH,
+			self.AGENT_STUDIO_RUNS_PATH,
 		]
 		for directory in directories:
 			directory.mkdir(parents=True, exist_ok=True)

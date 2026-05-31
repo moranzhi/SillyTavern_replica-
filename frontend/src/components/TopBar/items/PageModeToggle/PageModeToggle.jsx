@@ -4,7 +4,8 @@ import './PageModeToggle.css';
 
 const PAGE_MODES = [
   { id: 'chat', label: '聊天', icon: '💬' },
-  { id: 'studio', label: '工作室', icon: '🎭' },
+  { id: 'studio_edit', label: '工作流编辑', icon: '✏️' },
+  { id: 'studio_run', label: '创作运行', icon: '🚀' },
   { id: 'novel', label: '爽文', icon: '📖' },
   { id: 'room', label: '房间', icon: '🏠' },
 ];
@@ -36,7 +37,10 @@ const PageModeToggle = () => {
     setIsOpen(false);
   };
 
-  const currentMode = PAGE_MODES.find((m) => m.id === activePage) || PAGE_MODES[0];
+  const resolvedPage = activePage === 'studio' ? 'studio_edit' : activePage;
+
+  const currentMode =
+    PAGE_MODES.find((m) => m.id === resolvedPage) || PAGE_MODES[0];
 
   return (
     <div className="page-mode-toggle-wrapper" ref={panelRef}>
@@ -61,8 +65,8 @@ const PageModeToggle = () => {
                 key={mode.id}
                 type="button"
                 role="option"
-                aria-selected={activePage === mode.id}
-                className={`page-mode-item ${activePage === mode.id ? 'active' : ''}`}
+                aria-selected={resolvedPage === mode.id}
+                className={`page-mode-item ${resolvedPage === mode.id ? 'active' : ''}`}
                 onClick={() => handleModeSelect(mode.id)}
               >
                 <span className="page-mode-item-icon">{mode.icon}</span>

@@ -22,7 +22,7 @@ const useAppLayoutStore = create(
       // 颜色主题：'light' | 'dark'
       colorTheme: 'dark',
 
-      // 当前页面：'chat' | 'studio' | 'novel' | 'room'
+      // 当前页面：'chat' | 'studio_edit' | 'studio_run' | 'novel' | 'room'
       activePage: 'chat',
 
       // ==================== Actions ====================
@@ -53,7 +53,7 @@ const useAppLayoutStore = create(
 
       /**
        * 设置当前页面
-       * @param {string} page - 'chat' | 'studio' | 'novel' | 'room'
+       * @param {string} page - 'chat' | 'studio_edit' | 'studio_run' | 'novel' | 'room'
        */
       setActivePage: (page) => {
         set({ activePage: page });
@@ -95,7 +95,15 @@ const useAppLayoutStore = create(
       }
     }),
     {
-      name: 'app-layout-storage', // localStorage key
+      name: 'app-layout-storage',
+      version: 1,
+      migrate: (persistedState) => {
+        if (!persistedState) return persistedState;
+        if (persistedState.activePage === 'studio') {
+          return { ...persistedState, activePage: 'studio_edit' };
+        }
+        return persistedState;
+      },
       partialize: (state) => ({ 
         layoutMode: state.layoutMode,
         sidebarMode: state.sidebarMode,

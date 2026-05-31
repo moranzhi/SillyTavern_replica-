@@ -1,0 +1,6 @@
+{
+  "id": "builtin.studio.example",
+  "name": "世界书条目创建",
+  "description": "从创建绑定到世界书条目的默认三步流水线，可在工作流编辑页复制并修改。",
+  "version": "1.0.0"
+}

@@ -1,0 +1,18 @@
+.studio-context-block-popup__content {
+  margin: 0;
+  padding: var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-bg-tertiary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  max-height: none;
+}
+
+.studio-context-block-popup__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

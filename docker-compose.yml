@@ -36,10 +36,11 @@ services:
       - "23338:5173"
     volumes:
       - ./frontend:/app
-      - /app/node_modules
+      - node_modules:/app/node_modules
     environment:
       - NODE_ENV=development
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    # 依赖在镜像构建时写入 node_modules volume；package.json 变更见 docs/DOCKER_DEV.md
+    command: npm run dev -- --host 0.0.0.0
     depends_on:
       backend:
         condition: service_healthy

@@ -5,7 +5,10 @@ import { ChatBox } from './components/Mid';
 import SideBarLeft from './components/SideBarLeft';
 import SideBarRight from './components/SideBarRight';
 import PlaceholderPage from './components/PlaceholderPage';
+import StudioEditPage from './components/Studio/StudioEditPage';
+import StudioRunPage from './components/Studio/StudioRunPage';
 import useAppLayoutStore from './Store/AppLayoutSlice'; // ✅ 新增
+import useStudioStore from './Store/Studio/StudioSlice';
 import useApiConfigStore from './Store/SideBarLeft/ApiConfigSlice'; // ✅ 引入 API 配置 Store
 import usePresetStore from './Store/SideBarLeft/PresetSlice'; // ✅ 引入预设 Store
 import useCharacterStore from './Store/SideBarLeft/CharacterSlice'; // ✅ 引入角色卡 Store
@@ -189,6 +192,20 @@ function App() {
     });
   }, []); // 仅在应用启动时执行一次
 
+  const initStudio = useStudioStore((s) => s.initStudio);
+  const initStudioRun = useStudioStore((s) => s.initStudioRun);
+  const isStudioEditPage = activePage === 'studio_edit';
+  const isStudioRunPage = activePage === 'studio_run';
+  const isStudioPage = isStudioEditPage || isStudioRunPage;
+
+  useEffect(() => {
+    if (isStudioEditPage) {
+      initStudio();
+    } else if (isStudioRunPage) {
+      initStudioRun();
+    }
+  }, [isStudioEditPage, isStudioRunPage, initStudio, initStudioRun]);
+
   return (
     <div className={`app ${layoutMode}-mode`}>
       {/* ✅ TopBar 不再需要 props，直接从 Store 读取状态 */}
@@ -217,6 +234,14 @@ function App() {
           <div className="sidebar-right-wrapper">
             <SideBarRight />
           </div>
+        </div>
+      ) : activePage === 'studio_edit' ? (
+        <div className="main-container studio-container">
+          <StudioEditPage />
+        </div>
+      ) : activePage === 'studio_run' ? (
+        <div className="main-container studio-container">
+          <StudioRunPage />
         </div>
       ) : (
         <div className="main-container placeholder-container">

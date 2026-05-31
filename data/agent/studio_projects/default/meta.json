@@ -1,0 +1,10 @@
+{
+  "id": "default",
+  "name": "单人类角色卡",
+  "description": "从创建绑定到世界书条目的默认三步流水线，可在工作流编辑页复制并修改。",
+  "templateId": "builtin.studio.example",
+  "characterId": "f04ba2d6-1ffd-4c33-9cfe-cf6fd026c175",
+  "worldbookId": "8682f790-1b9d-4842-826b-c07764be6b9b",
+  "createdAt": "2026-05-31T00:00:00",
+  "updatedAt": "2026-05-31T13:11:55.525055"
+}

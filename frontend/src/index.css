@@ -27,8 +27,14 @@
   margin-top: 0; /* Ensure panels start from top */
 }
 
-.main-container.placeholder-container {
+.main-container.placeholder-container,
+.main-container.studio-container {
   flex-direction: column;
+}
+
+.main-container.studio-container {
+  display: flex;
+  min-height: 0;
 }
 
 /* Smooth transitions for theme changes - only apply to specific properties */
